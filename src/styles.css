@@ -1702,3 +1702,28 @@ a:focus-visible {
   box-shadow: inset 0 -2px 0 var(--accent-2);
 }
 
+/* Extend only the vertical separator without changing panel layout */
+@media (min-width: 821px) {
+  .dashboard {
+    position: relative;
+  }
+
+  .profile-panel {
+    border-right: none;
+  }
+
+  .dashboard::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(
+      (100% - 1px) *
+      (0.88 / (0.88 + 1.35))
+    );
+    width: 1px;
+    background: var(--line);
+    pointer-events: none;
+    z-index: 5;
+  }
+}
