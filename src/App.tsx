@@ -1,14 +1,10 @@
-
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowUpRight, Github, Linkedin, Mail, Phone, Moon, Sun,
-  Terminal, Layers3, Database, Cloud, ShieldCheck, Cpu,
-  BriefcaseBusiness, MapPin, Code2, Workflow, Sparkles,
-  Server, Network, CreditCard, Smartphone, HardDrive,
-  CheckCircle2
+  Terminal, Layers3, Database, Cloud, ShieldCheck, Cpu, BriefcaseBusiness,
+  MapPin, Code2, Workflow, Sparkles
 } from "lucide-react";
-import "./project-case-study.css";
 
 const experience = [
   {
@@ -84,143 +80,30 @@ const experience = [
 const projects = [
   {
     name: "Business Online X",
-    client: "SYNECHRON · OVERSEAS BANKING",
-    category: "Digital Banking",
-    type: "Event-driven backend engineering",
-    description:
-      "Backend engineering for a digital banking transformation platform, supporting transaction-oriented workflows, service communication and data-intensive operations.",
-    stack: [
-      "Node.js", "NestJS", "Apache Kafka", "MongoDB",
-      "PostgreSQL", "Redis", "AWS S3", "Playwright"
-    ],
+    client: "OVERSEAS BANKING",
+    category: "Digital Banking · Microservices",
+    description: "Backend services for a digital banking transformation platform, with event-driven communication and transaction-oriented data workflows.",
+    stack: ["Node.js", "NestJS", "Kafka", "MongoDB", "PostgreSQL", "Redis"],
     icon: Database,
-    color: "blue",
-    architecture: [
-      { name: "API Consumers", detail: "Digital banking channels", icon: Smartphone },
-      { name: "NestJS Services", detail: "REST API layer", icon: Server },
-      { name: "Kafka", detail: "Asynchronous messaging", icon: Network },
-      { name: "Data Layer", detail: "MongoDB · PostgreSQL · Redis", icon: Database },
-      { name: "Object Storage", detail: "AWS S3", icon: HardDrive }
-    ],
-    highlights: [
-      {
-        title: "Backend API engineering",
-        detail: "Developed REST APIs and backend capabilities using Node.js and NestJS."
-      },
-      {
-        title: "Event-driven communication",
-        detail: "Worked with Kafka producers and consumers for asynchronous service communication."
-      },
-      {
-        title: "Data modelling",
-        detail: "Designed MongoDB schemas and aggregation pipelines, and worked with PostgreSQL and Redis."
-      },
-      {
-        title: "Quality engineering",
-        detail: "Contributed to Playwright regression automation and AI-assisted engineering workflows."
-      }
-    ],
-    ownership: [
-      "Node.js and NestJS backend development",
-      "MongoDB schema design and aggregation pipelines",
-      "Kafka producer and consumer implementation",
-      "API testing and regression automation"
-    ],
-    focus: ["Backend APIs", "Event-driven systems", "Data workflows", "Engineering quality"]
+    color: "blue"
   },
   {
     name: "Allen NEXT",
     client: "ALLEN DIGITAL",
     category: "EdTech · eCommerce",
-    type: "Microservices and payment integrations",
-    description:
-      "A microservices-based backend for an online learning and course commerce platform, including payment processing integrations and cloud-based service capabilities.",
-    stack: [
-      "Node.js", "Express.js", "Microservices", "Kong",
-      "API Gateway", "AWS EC2", "AWS Lambda", "SNS", "SES",
-      "Razorpay", "HDFC"
-    ],
+    description: "A microservices-based backend for an online learning and course commerce platform, including payment gateway integrations.",
+    stack: ["Node.js", "Express.js", "REST APIs", "Razorpay", "HDFC"],
     icon: Layers3,
-    color: "violet",
-    architecture: [
-      { name: "Web Applications", detail: "Learning and commerce channels", icon: Smartphone },
-      { name: "API Gateway / Kong", detail: "Routing and access control", icon: ShieldCheck },
-      { name: "Node.js Services", detail: "Express.js microservices", icon: Server },
-      { name: "Payment Gateways", detail: "Razorpay · HDFC", icon: CreditCard },
-      { name: "AWS Services", detail: "EC2 · Lambda · SNS · SES", icon: Cloud }
-    ],
-    highlights: [
-      {
-        title: "Microservices development",
-        detail: "Designed and developed backend services using Node.js and Express.js."
-      },
-      {
-        title: "Payment integrations",
-        detail: "Integrated Razorpay and HDFC payment gateways into online payment workflows."
-      },
-      {
-        title: "API gateway capabilities",
-        detail: "Worked with Kong and API Gateway for routing, JWT-based access control and upstream service configuration."
-      },
-      {
-        title: "AWS service integration",
-        detail: "Worked with EC2, Lambda, SNS and SES for deployment and application capabilities."
-      }
-    ],
-    ownership: [
-      "Backend service design and API development",
-      "Cross-functional engineering team coordination",
-      "Payment gateway integrations",
-      "Gateway configuration and AWS integrations"
-    ],
-    focus: ["Microservices", "Payment processing", "API security", "Cloud integration"]
+    color: "violet"
   },
   {
     name: "Emerson",
-    client: "R STAR · EMERSON ELECTRIC",
+    client: "EMERSON ELECTRIC",
     category: "Enterprise · Mobile Backend",
-    type: "Enterprise application integration",
-    description:
-      "Backend services and enterprise integrations supporting Windows and iOS application workflows, using Oracle platform services and an Oracle Database layer.",
-    stack: [
-      "Node.js", "Express.js", "Oracle Database",
-      "Oracle Mobile Hub", "Oracle Integration Cloud",
-      "NGINX", "Apache JMeter"
-    ],
+    description: "Enterprise backend services and integrations supporting Windows and iOS application workflows.",
+    stack: ["Node.js", "Express.js", "Oracle", "NGINX", "JMeter"],
     icon: Workflow,
-    color: "orange",
-    architecture: [
-      { name: "Client Applications", detail: "Windows · iOS", icon: Smartphone },
-      { name: "NGINX", detail: "Reverse proxy", icon: Network },
-      { name: "Node.js APIs", detail: "Express.js backend", icon: Server },
-      { name: "Oracle Integration", detail: "Mobile Hub · Integration Cloud", icon: Workflow },
-      { name: "Oracle Database", detail: "Enterprise data layer", icon: Database }
-    ],
-    highlights: [
-      {
-        title: "Backend API development",
-        detail: "Developed Node.js and Express.js APIs supporting enterprise mobile application workflows."
-      },
-      {
-        title: "Oracle platform integration",
-        detail: "Integrated backend services through Oracle Mobile Hub and Oracle Integration Cloud."
-      },
-      {
-        title: "Reverse proxy configuration",
-        detail: "Configured NGINX as a reverse proxy for backend services."
-      },
-      {
-        title: "Performance testing",
-        detail: "Used Apache JMeter for performance testing and validation."
-      }
-    ],
-    ownership: [
-      "Node.js and Express.js API development",
-      "Oracle platform integrations",
-      "NGINX reverse proxy configuration",
-      "Performance testing with Apache JMeter"
-    ],
-    focus: ["Enterprise APIs", "Oracle integration", "Mobile backend", "Performance testing"]
+    color: "orange"
   }
 ];
 
@@ -260,32 +143,6 @@ const skillGroups = [
 const tabs = ["Overview", "Expertise", "Projects", "Experience"] as const;
 type Tab = typeof tabs[number];
 
-function ArchitectureFlow({ items }: { items: typeof projects[number]["architecture"] }) {
-  return (
-    <div className="architecture-flow">
-      {items.map((item, index) => {
-        const Icon = item.icon;
-        return (
-          <div className="architecture-step" key={item.name}>
-            <div className="architecture-node">
-              <span className="architecture-node-icon"><Icon size={17} /></span>
-              <span className="architecture-node-copy">
-                <strong>{item.name}</strong>
-                <small>{item.detail}</small>
-              </span>
-            </div>
-            {index < items.length - 1 && (
-              <span className="architecture-connector" aria-hidden="true">
-                <ArrowUpRight size={14} />
-              </span>
-            )}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
 function App() {
   const [theme, setTheme] = useState<"dark" | "light">(() => {
     return localStorage.getItem("portfolio-theme") === "light" ? "light" : "dark";
@@ -297,30 +154,32 @@ function App() {
 
   const contactRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!showHeaderContact) return;
+useEffect(() => {
+  if (!showHeaderContact) return;
 
-    const handleOutsideClick = (event: MouseEvent) => {
-      if (
-        contactRef.current &&
-        !contactRef.current.contains(event.target as Node)
-      ) {
-        setShowHeaderContact(false);
-      }
-    };
+  const handleOutsideClick = (event: MouseEvent) => {
+    if (
+      contactRef.current &&
+      !contactRef.current.contains(event.target as Node)
+    ) {
+      setShowHeaderContact(false);
+    }
+  };
 
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setShowHeaderContact(false);
-    };
+  const handleEscape = (event: KeyboardEvent) => {
+    if (event.key === "Escape") {
+      setShowHeaderContact(false);
+    }
+  };
 
-    document.addEventListener("mousedown", handleOutsideClick);
-    document.addEventListener("keydown", handleEscape);
+  document.addEventListener("mousedown", handleOutsideClick);
+  document.addEventListener("keydown", handleEscape);
 
-    return () => {
-      document.removeEventListener("mousedown", handleOutsideClick);
-      document.removeEventListener("keydown", handleEscape);
-    };
-  }, [showHeaderContact]);
+  return () => {
+    document.removeEventListener("mousedown", handleOutsideClick);
+    document.removeEventListener("keydown", handleEscape);
+  };
+}, [showHeaderContact]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -344,7 +203,6 @@ function App() {
 
         <div className="header-right">
           <span className="header-location"><MapPin size={13} /> BANGALORE, INDIA</span>
-
           <button
             className="theme-toggle"
             onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
@@ -352,41 +210,39 @@ function App() {
           >
             {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
           </button>
+<div className="header-contact-wrap" ref={contactRef}>
+    <button
+    className="header-contact"
+    type="button"
+    aria-expanded={showHeaderContact}
+    aria-controls="header-contact-reveal"
+    onClick={() => setShowHeaderContact((visible) => !visible)}
+  >
+    LET'S TALK <ArrowUpRight size={14} />
+  </button>
 
-          <div className="header-contact-wrap" ref={contactRef}>
-            <button
-              className="header-contact"
-              type="button"
-              aria-expanded={showHeaderContact}
-              aria-controls="header-contact-reveal"
-              onClick={() => setShowHeaderContact((visible) => !visible)}
-            >
-              LET'S TALK <ArrowUpRight size={14} />
-            </button>
+  <AnimatePresence initial={false}>
+    {showHeaderContact && (
+      <motion.div
+        id="header-contact-reveal"
+        className="contact-reveal header-contact-reveal"
+initial={{ opacity: 0, y: -8 }}
+animate={{ opacity: 1, y: 0 }}
+exit={{ opacity: 0, y: -8 }}
+transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}      >
+        <a href="tel:+919324532957">
+          <Phone size={15} />
+          <span>+91 93245 32957</span>
+        </a>
 
-            <AnimatePresence initial={false}>
-              {showHeaderContact && (
-                <motion.div
-                  id="header-contact-reveal"
-                  className="contact-reveal header-contact-reveal"
-                  initial={{ opacity: 0, y: -8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  transition={{ duration: 0.2 }}
-                >
-                  <a href="tel:+919324532957">
-                    <Phone size={15} />
-                    <span>+91 93245 32957</span>
-                  </a>
-                  <a href="mailto:smazhar536@gmail.com">
-                    <Mail size={15} />
-                    <span>smazhar536@gmail.com</span>
-                  </a>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-        </div>
+        <a href="mailto:smazhar536@gmail.com">
+          <Mail size={15} />
+          <span>smazhar536@gmail.com</span>
+        </a>
+      </motion.div>
+    )}
+  </AnimatePresence>
+</div>        </div>
       </header>
 
       <section className="dashboard" id="home">
@@ -407,6 +263,7 @@ function App() {
               I'm Mazhar — a backend engineer with <strong>9 years of experience </strong>
               building APIs, microservices and dependable digital platforms with Node.js.
             </p>
+
           </div>
 
           <div className="profile-stats">
@@ -528,7 +385,7 @@ function App() {
               )}
 
               {activeTab === "Projects" && (
-                <motion.div key="projects" className="tab-view project-case-studies" initial={{ opacity: 0, y: 9 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -7 }} transition={{ duration: 0.18 }}>
+                <motion.div key="projects" className="tab-view" initial={{ opacity: 0, y: 9 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -7 }} transition={{ duration: 0.18 }}>
                   <div className="section-intro">
                     <div>
                       <span className="section-kicker">03 / SELECTED WORK</span>
@@ -536,25 +393,14 @@ function App() {
                     </div>
                     <BriefcaseBusiness className="intro-spark" size={27} />
                   </div>
-
-                  <p className="panel-lead">
-                    A closer look at the platforms, backend capabilities and technologies
-                    I've worked with throughout my engineering career.
-                  </p>
+                  <p className="panel-lead">Selected platforms from my professional experience. Project details are presented at a high level.</p>
 
                   <div className="project-explorer">
                     <div className="project-selector">
                       {projects.map((project, index) => (
-                        <button
-                          key={project.name}
-                          className={`project-select ${selectedProject === index ? "selected" : ""}`}
-                          onClick={() => setSelectedProject(index)}
-                        >
+                        <button key={project.name} className={`project-select ${selectedProject === index ? "selected" : ""}`} onClick={() => setSelectedProject(index)}>
                           <span className="project-select-number">0{index + 1}</span>
-                          <span className="project-select-name">
-                            {project.name}
-                            <small>{project.category}</small>
-                          </span>
+                          <span className="project-select-name">{project.name}<small>{project.category}</small></span>
                           <ArrowUpRight size={16} />
                         </button>
                       ))}
@@ -574,76 +420,7 @@ function App() {
                       </div>
                     </div>
                   </div>
-
-                  <section className="case-study-section">
-                    <div className="case-study-heading">
-                      <div>
-                        <span className="case-study-kicker">SYSTEM OVERVIEW</span>
-                        <h3>Technology landscape</h3>
-                      </div>
-                      <span className="illustrative-label">ILLUSTRATIVE VIEW</span>
-                    </div>
-                    <p className="case-study-intro">
-                      A simplified view of the key application layers and technologies
-                      associated with this project. It is not a production architecture diagram.
-                    </p>
-                    <ArchitectureFlow items={activeProject.architecture} />
-                  </section>
-
-                  <section className="case-study-section">
-                    <div className="case-study-heading">
-                      <div>
-                        <span className="case-study-kicker">ENGINEERING CONTRIBUTIONS</span>
-                        <h3>Technical highlights</h3>
-                      </div>
-                      <span className="case-study-count">0{activeProject.highlights.length} AREAS</span>
-                    </div>
-
-                    <div className="highlight-grid">
-                      {activeProject.highlights.map((item, index) => (
-                        <article className="highlight-card" key={item.title}>
-                          <span className="highlight-index">0{index + 1}</span>
-                          <h4>{item.title}</h4>
-                          <p>{item.detail}</p>
-                        </article>
-                      ))}
-                    </div>
-                  </section>
-
-                  <section className="case-study-section ownership-section">
-                    <div className="case-study-heading">
-                      <div>
-                        <span className="case-study-kicker">MY CONTRIBUTION</span>
-                        <h3>Areas of ownership</h3>
-                      </div>
-                      <CheckCircle2 size={20} />
-                    </div>
-
-                    <div className="ownership-list">
-                      {activeProject.ownership.map(item => (
-                        <div className="ownership-item" key={item}>
-                          <CheckCircle2 size={15} />
-                          <span>{item}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </section>
-
-                  <section className="case-study-section">
-                    <div className="case-study-heading">
-                      <div>
-                        <span className="case-study-kicker">ENGINEERING FOCUS</span>
-                        <h3>Core capabilities applied</h3>
-                      </div>
-                    </div>
-                    <div className="focus-tags">
-                      {activeProject.focus.map(item => <span key={item}>{item}</span>)}
-                    </div>
-                  </section>
-
-                  <div className="project-disclaimer">
-                    PROJECT SUMMARIES ARE HIGH-LEVEL AND EXCLUDE CONFIDENTIAL IMPLEMENTATION DETAILS.
-                  </div>
+                  <div className="project-disclaimer">PROJECT SUMMARIES ARE HIGH-LEVEL AND EXCLUDE CONFIDENTIAL IMPLEMENTATION DETAILS.</div>
                 </motion.div>
               )}
 
@@ -661,11 +438,7 @@ function App() {
                   <div className="experience-explorer">
                     <div className="experience-list">
                       {experience.map((job, index) => (
-                        <button
-                          key={job.company}
-                          className={`experience-select ${selectedJob === index ? "selected" : ""}`}
-                          onClick={() => setSelectedJob(index)}
-                        >
+                        <button key={job.company} className={`experience-select ${selectedJob === index ? "selected" : ""}`} onClick={() => setSelectedJob(index)}>
                           <span className="experience-number">0{index + 1}</span>
                           <span>{job.company}<small>{job.period}</small></span>
                           <ArrowUpRight size={14} />
