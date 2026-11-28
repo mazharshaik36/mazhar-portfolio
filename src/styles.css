@@ -96,13 +96,18 @@ button:focus-visible, a:focus-visible {
 .brand-symbol {
   width: 36px;
   height: 36px;
-  display: grid;
-  place-items: center;
+  min-width: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
   border: 1px solid var(--line);
   border-radius: 11px;
   font-size: 19px;
   font-weight: 800;
-  letter-spacing: -.08em;
+  letter-spacing: normal;
+  line-height: 1;
+  padding: 0;
   background: var(--surface);
 }
 .brand-symbol span { color: var(--accent); }

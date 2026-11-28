@@ -197,7 +197,7 @@ useEffect(() => {
 
       <header className="topbar">
         <a className="brand" href="#home">
-          <span className="brand-symbol">M<span>.</span></span>
+          <span className="brand-symbol">M<span></span></span>
           <span className="brand-name">MAZHAR HUSSAIN SHAIK</span>
         </a>
 
