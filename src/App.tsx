@@ -269,7 +269,13 @@ transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}      >
               I'm Mazhar — a backend engineer with <strong>9 years of experience </strong>
               building APIs, microservices and dependable digital platforms with Node.js.
             </p>
-
+            <a
+  className="text-action resume-download"
+  href="/resume.pdf"
+  download="Mazhar_Hussain_Shaik_Resume.pdf"
+>
+  Download Resume <ArrowUpRight size={16} />
+</a>
           </div>
 
           <div className="profile-stats">

@@ -1893,3 +1893,21 @@ a:focus-visible {
     padding: 12px;
   }
 }
+
+.resume-download {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 22px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.resume-download svg {
+  transition: transform 0.25s ease;
+}
+
+.resume-download:hover svg {
+  transform: translate(3px, -3px);
+}
+
