@@ -945,34 +945,49 @@ function App() {
                     {/*
             CASE STUDY HEADER
           */}
+
                     <header className="case-study-header">
                       <div className="case-study-brand">
                         <span className="case-study-brand-icon">
                           <Layers3 size={20} />
                         </span>
-
-                        <div>
-                          <span className="card-kicker">PROJECT CASE STUDY</span>
-                          <strong>{caseStudies[selectedProject].project}</strong>
-                        </div>
+                        <span className="card-kicker">PROJECT CASE STUDY</span>
                       </div>
 
-                      <div className="case-study-header-right">
-                        <span className="case-study-project-number">
-                          PROJECT 0{selectedProject + 1} / 03
-                        </span>
-                        <button
-                          ref={caseStudyCloseRef}
-                          type="button"
-                          className="case-study-close"
-                          onClick={() => setShowCaseStudy(false)}
-                          aria-label="Close case study"
-                        >
-                          <X size={21} />
-                        </button>{' '}
+                      <div className="case-study-project-timeline">
+                        {projects.map((project, index) => (
+                          <button
+                            key={project.name}
+                            type="button"
+                            className={`case-study-timeline-item ${
+                              selectedProject === index ? 'active' : ''
+                            }`}
+                            aria-label={`View project ${index + 1}: ${project.name}`}
+                            aria-current={selectedProject === index ? 'step' : undefined}
+                            onClick={() => {
+                              setSelectedProject(index);
+                              setActiveCaseStudySection(0);
+                            }}
+                          >
+                            <span className="case-study-timeline-label">
+                              <strong>0{index + 1}</strong>
+                              <span>{project.name}</span>
+                            </span>
+                            <span className="case-study-timeline-line" />{' '}
+                          </button>
+                        ))}
                       </div>
+
+                      <button
+                        ref={caseStudyCloseRef}
+                        type="button"
+                        className="case-study-close"
+                        onClick={() => setShowCaseStudy(false)}
+                        aria-label="Close case study"
+                      >
+                        <X size={21} />
+                      </button>
                     </header>
-
                     {/*
             CASE STUDY HERO
           */}
@@ -1053,79 +1068,62 @@ function App() {
                       </aside>
 
                       <main className="case-study-detail">
-                        <AnimatePresence mode="wait">
-                          <motion.div
-                            key={`${selectedProject}-${activeCaseStudySection}`}
-                            className="case-study-detail-inner"
-                            initial={{ opacity: 0, y: 12 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: -8 }}
-                            transition={{ duration: 0.2 }}
-                          >
-                            <div className="case-study-detail-top">
-                              <span className="section-kicker">
-                                SECTION 0{activeCaseStudySection + 1} / 04
-                              </span>
+                        <div className="case-study-detail-inner">
+                          <div className="case-study-detail-top">
+                            <span className="section-kicker">
+                              SECTION 0{activeCaseStudySection + 1} / 04
+                            </span>
 
-                              <span className="case-study-detail-company">
-                                {caseStudies[selectedProject].employer}
-                              </span>
-                            </div>
+                            <span className="case-study-detail-company">
+                              {caseStudies[selectedProject].employer}
+                            </span>
+                          </div>
 
-                            <h2>
-                              {caseStudies[selectedProject].sections[activeCaseStudySection].title}
-                              <span>.</span>
-                            </h2>
+                          <h2>
+                            {caseStudies[selectedProject].sections[activeCaseStudySection].title}
+                            <span>.</span>
+                          </h2>
 
-                            <p className="case-study-detail-subtitle">
-                              {
-                                caseStudies[selectedProject].sections[activeCaseStudySection]
-                                  .subtitle
-                              }
-                            </p>
+                          <p className="case-study-detail-subtitle">
+                            {caseStudies[selectedProject].sections[activeCaseStudySection].subtitle}
+                          </p>
 
-                            <div className="case-study-points">
-                              {caseStudies[selectedProject].sections[
-                                activeCaseStudySection
-                              ].points.map((point, index) => (
-                                <article className="case-study-point" key={point}>
-                                  <span className="case-study-point-number">0{index + 1}</span>
+                          <div className="case-study-points">
+                            {caseStudies[selectedProject].sections[
+                              activeCaseStudySection
+                            ].points.map((point, index) => (
+                              <article className="case-study-point" key={point}>
+                                <span className="case-study-point-number">0{index + 1}</span>
+                                <p>{point}</p>
+                                <ShieldCheck size={17} />
+                              </article>
+                            ))}
+                          </div>
 
-                                  <p>{point}</p>
+                          <div className="case-study-section-controls">
+                            <button
+                              type="button"
+                              disabled={activeCaseStudySection === 0}
+                              onClick={() => setActiveCaseStudySection((current) => current - 1)}
+                            >
+                              Previous section
+                            </button>
 
-                                  <ShieldCheck size={17} />
-                                </article>
-                              ))}
-                            </div>
-
-                            <div className="case-study-section-controls">
-                              <button
-                                type="button"
-                                disabled={activeCaseStudySection === 0}
-                                onClick={() => setActiveCaseStudySection((current) => current - 1)}
-                              >
-                                Previous section
-                              </button>
-
-                              <button
-                                type="button"
-                                disabled={activeCaseStudySection === 3}
-                                onClick={() => setActiveCaseStudySection((current) => current + 1)}
-                              >
-                                Next section <ArrowUpRight size={15} />
-                              </button>
-                            </div>
-                          </motion.div>
-                        </AnimatePresence>
+                            <button
+                              type="button"
+                              disabled={activeCaseStudySection === 3}
+                              onClick={() => setActiveCaseStudySection((current) => current + 1)}
+                            >
+                              Next section <ArrowUpRight size={15} />
+                            </button>
+                          </div>
+                        </div>
                       </main>
                     </div>
 
                     <footer className="case-study-footer">
                       <span>MAZHAR HUSSAIN SHAIK</span>
-                      <span>
-                        {caseStudies[selectedProject].project.toUpperCase()} · PROFESSIONAL
-                        EXPERIENCE
-                      </span>
+                      <span>PROFESSIONAL EXPERIENCE</span>
                     </footer>
                   </motion.section>
                 </motion.div>

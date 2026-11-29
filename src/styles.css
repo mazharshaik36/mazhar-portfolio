@@ -971,166 +971,6 @@ a:focus-visible {
   }
 }
 
-@media (max-width: 560px) {
-  .portfolio-shell {
-    padding: 0 12px 16px;
-  }
-  .topbar {
-    height: 65px;
-  }
-  .brand-symbol {
-    width: 32px;
-    height: 32px;
-  }
-  .brand-name {
-    font-size: 8px;
-    letter-spacing: 0.1em;
-  }
-  .header-right {
-    gap: 10px;
-  }
-  .header-location {
-    display: none;
-  }
-  .header-contact {
-    font-size: 8px;
-  }
-  .dashboard {
-    margin-top: 14px;
-    border-radius: 10px;
-  }
-  .profile-panel {
-    min-height: 565px;
-    padding: 21px 20px;
-  }
-  .profile-index {
-    font-size: 7px;
-  }
-  .eyebrow {
-    font-size: 7px;
-  }
-  .hero-copy {
-    padding: 42px 0 35px;
-  }
-  .hero-copy h1 {
-    font-size: clamp(48px, 12vw, 65px);
-  }
-  .hero-description {
-    font-size: 11px;
-  }
-  .profile-stats strong {
-    font-size: 25px;
-  }
-  .profile-stats small {
-    font-size: 6px;
-    letter-spacing: 0.04em;
-  }
-  .profile-footer > span {
-    font-size: 6px;
-  }
-  .tab-bar {
-    min-height: 58px;
-    padding: 0 15px;
-  }
-  .tab-list {
-    height: 58px;
-    gap: 16px;
-  }
-  .tab-button {
-    font-size: 9px;
-  }
-  .content-counter {
-    display: none;
-  }
-  .panel-content {
-    padding: 24px 16px;
-  }
-  .section-intro h2 {
-    font-size: 34px;
-  }
-  .overview-copy,
-  .panel-lead {
-    font-size: 10px;
-  }
-  .overview-grid {
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-  }
-  .overview-card {
-    padding: 12px;
-    min-height: 165px;
-  }
-  .featured-card {
-    min-height: 165px;
-  }
-  .overview-card h3 {
-    font-size: 11px;
-  }
-  .overview-card p {
-    font-size: 8px;
-  }
-  .card-kicker {
-    font-size: 6px;
-  }
-  .mini-tags span {
-    font-size: 7px;
-  }
-  .overview-bottom {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-  .industry-list span {
-    font-size: 7px;
-  }
-  .expertise-grid {
-    grid-template-columns: 1fr;
-  }
-  .expertise-card {
-    min-height: 0;
-  }
-  .project-explorer,
-  .experience-explorer {
-    grid-template-columns: 1fr;
-  }
-  .project-selector {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-  }
-  .project-select {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: center;
-    min-height: 75px;
-    gap: 5px;
-    padding: 8px;
-  }
-  .project-select-name {
-    font-size: 9px;
-  }
-  .project-select-name small {
-    font-size: 7px;
-  }
-  .project-select > svg {
-    display: none;
-  }
-  .project-detail {
-    min-height: 230px;
-    padding: 16px;
-  }
-  .experience-list {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
-  .experience-select {
-    min-height: 60px;
-  }
-  .content-footer {
-    padding: 0 15px;
-    font-size: 6px;
-  }
-}
-
 @media (max-width: 370px) {
   .brand-name {
     font-size: 7px;
@@ -3464,3 +3304,120 @@ a:focus-visible {
     font-size: 5px;
   }
 }
+
+/* CASE STUDY — CENTERED PROJECT TIMELINE */
+
+.case-study-header {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 20px;
+}
+
+.case-study-brand {
+  justify-self: start;
+}
+
+.case-study-project-timeline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+}
+
+.case-study-timeline-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 135px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  text-align: left;
+  cursor: pointer;
+}
+
+.case-study-timeline-line {
+  width: 100%;
+  height: 3px;
+  border-radius: 10px;
+  background: var(--line);
+  transition: background 0.25s ease;
+}
+
+.case-study-timeline-item.active .case-study-timeline-line {
+  background: var(--accent);
+}
+
+.case-study-timeline-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.case-study-timeline-label strong {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+}
+
+.case-study-timeline-item.active .case-study-timeline-label,
+.case-study-timeline-item:hover .case-study-timeline-label {
+  color: var(--text);
+}
+
+.case-study-timeline-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 3px;
+}
+
+.case-study-close {
+  justify-self: end;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 900px) {
+  .case-study-header {
+    grid-template-columns: auto 1fr auto;
+    gap: 14px;
+  }
+
+  .case-study-project-timeline {
+    gap: 10px;
+  }
+
+  .case-study-timeline-item {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .case-study-timeline-label > span {
+    display: none;
+  }
+
+  .case-study-timeline-label {
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 520px) {
+  .case-study-header {
+    grid-template-columns: 1fr auto;
+  }
+
+  .case-study-project-timeline {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100%;
+  }
+
+  .case-study-timeline-label > span {
+    display: inline;
+    font-size: 9px;
+  }
+}
+
