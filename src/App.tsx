@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -10,6 +11,7 @@ import {
   Sun,
   Terminal,
   Layers3,
+  X,
   Database,
   Cloud,
   ShieldCheck,
@@ -130,6 +132,157 @@ const projects = [
   },
 ];
 
+const caseStudies = [
+  {
+    project: 'Business Online X',
+    client: 'OVERSEAS BANKING · DIGITAL BANKING',
+    employer: 'SYNECHRON TECHNOLOGIES',
+    intro:
+      'Backend engineering for a digital banking transformation platform, focusing on secure APIs, transaction-oriented data workflows and event-driven communication.',
+    sections: [
+      {
+        title: 'Architecture',
+        subtitle: 'BACKEND & EVENT-DRIVEN SYSTEMS',
+        points: [
+          'Developed backend services and REST APIs using Node.js and NestJS.',
+          'Worked with Apache Kafka producers and consumers for asynchronous communication.',
+          'Integrated Redis for caching and AWS S3 for object storage.',
+        ],
+      },
+      {
+        title: 'Data & Integrations',
+        subtitle: 'DATA MODELING & OPTIMIZATION',
+        points: [
+          'Worked with PostgreSQL, MongoDB and Redis.',
+          'Designed MongoDB schemas and aggregation pipelines.',
+          'Worked with SQL joins, indexes, transactions and query optimization.',
+        ],
+      },
+      {
+        title: 'Security',
+        subtitle: 'AUTHENTICATION & AUTHORIZATION',
+        points: [
+          'Implemented JWT generation and verification.',
+          'Worked with access tokens, refresh tokens, expiration and renewal.',
+          'Implemented authentication middleware and guards.',
+          'Applied RBAC, permission-based authorization, claims and scopes.',
+        ],
+      },
+      {
+        title: 'Contributions',
+        subtitle: 'ENGINEERING & DELIVERY',
+        points: [
+          'Developed and maintained backend API capabilities.',
+          'Contributed to data modeling and database query improvements.',
+          'Built and maintained asynchronous Kafka integrations.',
+          'Contributed to end-to-end regression automation using Playwright.',
+          'Used AI-assisted tools for code generation, refactoring, testing and error analysis.',
+        ],
+      },
+    ],
+  },
+  {
+    project: 'Allen NEXT',
+    client: 'ALLEN DIGITAL · ONLINE LEARNING & ECOMMERCE',
+    employer: 'ALLEN DIGITAL',
+    intro:
+      'Backend engineering and team coordination for an online learning and course commerce platform, including payment integrations, cloud services and API gateway capabilities.',
+    sections: [
+      {
+        title: 'Architecture',
+        subtitle: 'MICROSERVICES & API MANAGEMENT',
+        points: [
+          'Designed and developed backend services using Node.js and Express.js.',
+          'Worked with a microservices-based backend architecture.',
+          'Configured AWS API Gateway for API routing and access control.',
+          'Worked with Kong Gateway for route configuration, upstream services and rate limiting.',
+        ],
+      },
+      {
+        title: 'Data & Integrations',
+        subtitle: 'PAYMENTS & AWS SERVICES',
+        points: [
+          'Integrated Razorpay and HDFC payment gateways for online payment flows.',
+          'Used AWS EC2 for development environment deployment.',
+          'Integrated AWS Lambda for serverless execution.',
+          'Used Amazon SNS for notifications and Amazon SES for email delivery.',
+        ],
+      },
+      {
+        title: 'Security',
+        subtitle: 'JWT & API ACCESS CONTROL',
+        points: [
+          'Implemented JWT generation and verification.',
+          'Worked with access tokens, refresh tokens, expiration and renewal.',
+          'Applied authentication middleware and authorization guards.',
+          'Configured JWT-based authentication through Kong Gateway.',
+          'Worked with role-based and permission-based authorization, claims and scopes.',
+        ],
+      },
+      {
+        title: 'Contributions',
+        subtitle: 'ENGINEERING & TEAM DELIVERY',
+        points: [
+          'Led and coordinated a cross-functional engineering team.',
+          'Developed REST APIs for frontend applications and internal services.',
+          'Contributed to backend capabilities supporting online learning and course commerce.',
+          'Integrated payment gateways and supporting cloud services.',
+          'Worked on API gateway configuration and access management.',
+        ],
+      },
+    ],
+  },
+  {
+    project: 'Emerson',
+    client: 'EMERSON ELECTRIC · ENTERPRISE MOBILE BACKEND',
+    employer: 'R STAR TECHNOLOGIES',
+    intro:
+      'Backend services and enterprise integrations supporting Windows and iOS application workflows, with a focus on API development, Oracle integrations and secure access.',
+    sections: [
+      {
+        title: 'Architecture',
+        subtitle: 'BACKEND SERVICES & API DEVELOPMENT',
+        points: [
+          'Developed backend services and REST APIs using Node.js and Express.js.',
+          'Supported enterprise application workflows for Windows and iOS clients.',
+          'Configured NGINX as a reverse proxy for backend services.',
+        ],
+      },
+      {
+        title: 'Data & Integrations',
+        subtitle: 'ORACLE ECOSYSTEM & PERFORMANCE',
+        points: [
+          'Worked with Oracle Database as the backend data layer.',
+          'Integrated services through Oracle Mobile Hub.',
+          'Worked with Oracle Integration Cloud for enterprise integrations.',
+          'Used Apache JMeter for performance testing.',
+        ],
+      },
+      {
+        title: 'Security',
+        subtitle: 'JWT AUTHENTICATION & AUTHORIZATION',
+        points: [
+          'Implemented JWT generation and verification.',
+          'Worked with access tokens, refresh tokens, expiration and renewal.',
+          'Applied authentication middleware and authorization guards.',
+          'Worked with role-based and permission-based authorization, claims and scopes.',
+        ],
+      },
+      {
+        title: 'Contributions',
+        subtitle: 'ENGINEERING & DELIVERY',
+        points: [
+          'Developed and maintained backend APIs using Node.js and Express.js.',
+          'Integrated backend services with Oracle enterprise platforms.',
+          'Worked with Oracle Database for application data requirements.',
+          'Configured NGINX reverse proxy capabilities.',
+          'Performed performance testing using Apache JMeter.',
+        ],
+      },
+    ],
+  },
+];
+
 const skillGroups = [
   {
     title: 'Backend engineering',
@@ -183,8 +336,11 @@ function App() {
   const [selectedProject, setSelectedProject] = useState(0);
   const [selectedJob, setSelectedJob] = useState(0);
   const [showHeaderContact, setShowHeaderContact] = useState(false);
+  const [showCaseStudy, setShowCaseStudy] = useState(false);
+  const [activeCaseStudySection, setActiveCaseStudySection] = useState(0);
 
   const contactRef = useRef<HTMLDivElement>(null);
+  const caseStudyCloseRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!showHeaderContact) return;
@@ -214,6 +370,28 @@ function App() {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem('portfolio-theme', theme);
   }, [theme]);
+
+  useEffect(() => {
+    if (!showCaseStudy) return;
+
+    const previousOverflow = document.body.style.overflow;
+
+    document.body.style.overflow = 'hidden';
+    caseStudyCloseRef.current?.focus();
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setShowCaseStudy(false);
+      }
+    };
+
+    window.addEventListener('keydown', handleEscape);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', handleEscape);
+    };
+  }, [showCaseStudy]);
 
   const activeProject = projects[selectedProject];
   const activeJob = experience[selectedJob];
@@ -358,7 +536,10 @@ function App() {
                 <button
                   key={tab}
                   className={`tab-button ${activeTab === tab ? 'active' : ''}`}
-                  onClick={() => setActiveTab(tab)}
+                  onClick={() => {
+                    setActiveTab(tab);
+                    setShowCaseStudy(false);
+                  }}
                 >
                   {tab}
                   {activeTab === tab && (
@@ -537,9 +718,15 @@ function App() {
                       {projects.map((project, index) => (
                         <button
                           key={project.name}
+                          type="button"
                           className={`project-select ${selectedProject === index ? 'selected' : ''}`}
-                          onClick={() => setSelectedProject(index)}
+                          onMouseDown={(event) => event.preventDefault()}
+                          onClick={() => {
+                            setSelectedProject(index);
+                            setActiveCaseStudySection(0);
+                          }}
                         >
+                          {' '}
                           <span className="project-select-number">0{index + 1}</span>
                           <span className="project-select-name">
                             {project.name}
@@ -568,6 +755,16 @@ function App() {
                           <span key={item}>{item}</span>
                         ))}
                       </div>
+
+                      <button
+                        className="text-action case-study-trigger"
+                        onClick={() => {
+                          setActiveCaseStudySection(0);
+                          setShowCaseStudy(true);
+                        }}
+                      >
+                        Explore case study <ArrowUpRight size={16} />
+                      </button>
                     </div>
                   </div>
                   <div className="project-disclaimer">
@@ -685,9 +882,12 @@ function App() {
                       {experience.map((job, index) => (
                         <button
                           key={job.company}
+                          type="button"
                           className={`experience-select ${selectedJob === index ? 'selected' : ''}`}
+                          onMouseDown={(event) => event.preventDefault()}
                           onClick={() => setSelectedJob(index)}
                         >
+                          {' '}
                           <span className="experience-number">0{index + 1}</span>
                           <span>
                             {job.company}
@@ -720,6 +920,219 @@ function App() {
             </AnimatePresence>
           </div>
 
+          {createPortal(
+            <AnimatePresence>
+              {showCaseStudy && (
+                <motion.div
+                  key="case-study-overlay"
+                  className="case-study-overlay"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  onClick={() => setShowCaseStudy(false)}
+                >
+                  <motion.section
+                    className="case-study-modal"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="case-study-title"
+                    initial={{ opacity: 0, scale: 0.98, y: 12 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.98, y: 10 }}
+                    transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    {/*
+            CASE STUDY HEADER
+          */}
+                    <header className="case-study-header">
+                      <div className="case-study-brand">
+                        <span className="case-study-brand-icon">
+                          <Layers3 size={20} />
+                        </span>
+
+                        <div>
+                          <span className="card-kicker">PROJECT CASE STUDY</span>
+                          <strong>{caseStudies[selectedProject].project}</strong>
+                        </div>
+                      </div>
+
+                      <div className="case-study-header-right">
+                        <span className="case-study-project-number">
+                          PROJECT 0{selectedProject + 1} / 03
+                        </span>
+                        <button
+                          ref={caseStudyCloseRef}
+                          type="button"
+                          className="case-study-close"
+                          onClick={() => setShowCaseStudy(false)}
+                          aria-label="Close case study"
+                        >
+                          <X size={21} />
+                        </button>{' '}
+                      </div>
+                    </header>
+
+                    {/*
+            CASE STUDY HERO
+          */}
+                    <div className="case-study-hero">
+                      <div className="case-study-hero-copy">
+                        <span className="section-kicker">
+                          {caseStudies[selectedProject].client}
+                        </span>
+
+                        <h1 id="case-study-title">
+                          {caseStudies[selectedProject].project}
+                          <span>.</span>
+                        </h1>
+
+                        <p>{caseStudies[selectedProject].intro}</p>
+                        <div className="case-study-meta">
+                          <span>
+                            <BriefcaseBusiness size={14} />
+                            {caseStudies[selectedProject].employer}
+                          </span>
+
+                          <span>
+                            <Code2 size={14} />
+                            Backend Engineering
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="case-study-tech-panel">
+                        <span className="card-kicker">TECHNOLOGY ECOSYSTEM</span>
+                        <div className="case-study-tech-grid">
+                          {projects[selectedProject].stack.map((item) => (
+                            <span className="case-study-tech-item" key={item}>
+                              {item}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/*
+            CASE STUDY BODY
+          */}
+                    <div className="case-study-workspace">
+                      <aside className="case-study-sidebar">
+                        <span className="card-kicker">EXPLORE PROJECT</span>
+
+                        <div className="case-study-navigation">
+                          {caseStudies[selectedProject].sections.map((section, index) => (
+                            <button
+                              key={section.title}
+                              type="button"
+                              className={
+                                activeCaseStudySection === index
+                                  ? 'case-study-nav-item active'
+                                  : 'case-study-nav-item'
+                              }
+                              aria-current={activeCaseStudySection === index ? 'step' : undefined}
+
+                              onClick={() => setActiveCaseStudySection(index)}
+                            >
+                              <span className="case-study-nav-number">0{index + 1}</span>
+
+                              <span>{section.title}</span>
+
+                              <ArrowUpRight size={15} />
+                            </button>
+                          ))}
+                        </div>
+
+                        <div className="case-study-sidebar-note">
+                          <ShieldCheck size={19} />
+                          <p>
+                            Project information is presented at a high level and excludes
+                            confidential implementation details.
+                          </p>
+                        </div>
+                      </aside>
+
+                      <main className="case-study-detail">
+                        <AnimatePresence mode="wait">
+                          <motion.div
+                            key={`${selectedProject}-${activeCaseStudySection}`}
+                            className="case-study-detail-inner"
+                            initial={{ opacity: 0, y: 12 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -8 }}
+                            transition={{ duration: 0.2 }}
+                          >
+                            <div className="case-study-detail-top">
+                              <span className="section-kicker">
+                                SECTION 0{activeCaseStudySection + 1} / 04
+                              </span>
+
+                              <span className="case-study-detail-company">
+                                {caseStudies[selectedProject].employer}
+                              </span>
+                            </div>
+
+                            <h2>
+                              {caseStudies[selectedProject].sections[activeCaseStudySection].title}
+                              <span>.</span>
+                            </h2>
+
+                            <p className="case-study-detail-subtitle">
+                              {
+                                caseStudies[selectedProject].sections[activeCaseStudySection]
+                                  .subtitle
+                              }
+                            </p>
+
+                            <div className="case-study-points">
+                              {caseStudies[selectedProject].sections[
+                                activeCaseStudySection
+                              ].points.map((point, index) => (
+                                <article className="case-study-point" key={point}>
+                                  <span className="case-study-point-number">0{index + 1}</span>
+
+                                  <p>{point}</p>
+
+                                  <ShieldCheck size={17} />
+                                </article>
+                              ))}
+                            </div>
+
+                            <div className="case-study-section-controls">
+                              <button
+                                type="button"
+                                disabled={activeCaseStudySection === 0}
+                                onClick={() => setActiveCaseStudySection((current) => current - 1)}
+                              >
+                                Previous section
+                              </button>
+
+                              <button
+                                type="button"
+                                disabled={activeCaseStudySection === 3}
+                                onClick={() => setActiveCaseStudySection((current) => current + 1)}
+                              >
+                                Next section <ArrowUpRight size={15} />
+                              </button>
+                            </div>
+                          </motion.div>
+                        </AnimatePresence>
+                      </main>
+                    </div>
+
+                    <footer className="case-study-footer">
+                      <span>MAZHAR HUSSAIN SHAIK</span>
+                      <span>
+                        {caseStudies[selectedProject].project.toUpperCase()} · PROFESSIONAL
+                        EXPERIENCE
+                      </span>
+                    </footer>
+                  </motion.section>
+                </motion.div>
+              )}
+            </AnimatePresence>,
+            document.body
+          )}
           <footer className="content-footer">
             <span>
               DESIGNED & BUILT WITH INTENT <span className="footer-dot">·</span>{' '}
