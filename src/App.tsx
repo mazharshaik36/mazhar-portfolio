@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowUpRight, Github, Linkedin, Mail, Phone, Moon, Sun,
   Terminal, Layers3, Database, Cloud, ShieldCheck, Cpu, BriefcaseBusiness,
-  MapPin, Code2, Workflow, Sparkles
+  MapPin, Code2, Workflow, Sparkles, GraduationCap, Award 
 } from "lucide-react";
 
 const experience = [
@@ -140,7 +140,13 @@ const skillGroups = [
   }
 ];
 
-const tabs = ["Overview", "Expertise", "Projects", "Experience"] as const;
+const tabs = [
+  "Overview",
+  "Expertise",
+  "Projects",
+  "Education",
+  "Experience"
+] as const;
 type Tab = typeof tabs[number];
 
 function App() {
@@ -295,7 +301,9 @@ transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}      >
                 </button>
               ))}
             </div>
-            <span className="content-counter">0{tabs.indexOf(activeTab) + 1} / 04</span>
+            <span className="content-counter">
+  0{tabs.indexOf(activeTab) + 1} / 05
+</span>
           </nav>
 
           <div className="panel-content">
@@ -423,12 +431,94 @@ transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}      >
                   <div className="project-disclaimer">PROJECT SUMMARIES ARE HIGH-LEVEL AND EXCLUDE CONFIDENTIAL IMPLEMENTATION DETAILS.</div>
                 </motion.div>
               )}
+              {activeTab === "Education" && (
+  <motion.div
+    key="education"
+    className="tab-view"
+    initial={{ opacity: 0, y: 9 }}
+    animate={{ opacity: 1, y: 0 }}
+    exit={{ opacity: 0, y: -7 }}
+    transition={{ duration: 0.18 }}
+  >
+    <div className="section-intro">
+      <div>
+        <span className="section-kicker">04 / ACADEMIC BACKGROUND</span>
+        <h2>Education &<br /><span>certifications.</span></h2>
+      </div>
+      <GraduationCap className="intro-spark" size={27} />
+    </div>
 
+    <p className="panel-lead">
+      Academic foundation and professional certification supporting
+      my journey in software engineering and enterprise development.
+    </p>
+
+    <div className="education-grid">
+
+      <article className="education-card">
+        <div className="education-card-top">
+          <div className="education-icon">
+            <GraduationCap size={23} />
+          </div>
+          <span className="education-year">2012</span>
+        </div>
+
+        <span className="card-kicker">ACADEMIC QUALIFICATION</span>
+
+        <h3>B.Tech</h3>
+
+        <h4>Computer Science and Engineering</h4>
+
+        <p className="education-institution">
+          Madina Engineering College
+        </p>
+
+        <div className="education-meta">
+          <span>Undergraduate Degree</span>
+          <span>2012</span>
+        </div>
+      </article>
+
+      <article className="education-card certification-card">
+        <div className="education-card-top">
+          <div className="education-icon">
+            <Award size={23} />
+          </div>
+          <span className="education-year">2021 – 2023</span>
+        </div>
+
+        <span className="card-kicker">PROFESSIONAL CERTIFICATION</span>
+
+        <h3>MuleSoft Certified Developer</h3>
+
+        <h4>Level 1 · MCD</h4>
+
+        <p className="education-institution">
+          Issued by MuleSoft
+        </p>
+
+        <div className="education-meta">
+          <span>Certification Period</span>
+          <span>Apr '21 – Apr '23</span>
+        </div>
+      </article>
+
+    </div>
+
+    <div className="education-note">
+      <Sparkles size={16} />
+      <span>
+        Combining academic fundamentals with industry-recognized
+        technical expertise.
+      </span>
+    </div>
+  </motion.div>
+)}
               {activeTab === "Experience" && (
                 <motion.div key="experience" className="tab-view" initial={{ opacity: 0, y: 9 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -7 }} transition={{ duration: 0.18 }}>
                   <div className="section-intro">
                     <div>
-                      <span className="section-kicker">04 / CAREER JOURNEY</span>
+                      <span className="section-kicker">05 / CAREER JOURNEY</span>
                       <h2>Experience that<br /><span>keeps compounding.</span></h2>
                     </div>
                     <BriefcaseBusiness className="intro-spark" size={27} />
