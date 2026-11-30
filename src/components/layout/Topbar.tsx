@@ -52,7 +52,7 @@ function Topbar({ theme, onToggleTheme }: TopbarProps) {
         <span className="brand-symbol">
           M<span></span>
         </span>
-        <span className="brand-name">MAZHAR HUSSAIN SHAIK</span>
+        <span className="brand-name">MAZHAR SHAIK</span>
       </a>
 
       <div className="header-right">

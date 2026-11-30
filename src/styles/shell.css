@@ -1,7 +1,7 @@
 .portfolio-shell {
   min-height: 100vh;
   position: relative;
-  overflow: hidden;
+  overflow: clip;
   padding: 0 5.2% 28px;
   background:
     radial-gradient(ellipse at 12% 5%, rgba(83, 112, 255, 0.1), transparent 34%),

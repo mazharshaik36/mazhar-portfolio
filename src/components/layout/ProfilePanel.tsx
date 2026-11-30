@@ -1,6 +1,62 @@
+import { useEffect, useState } from 'react';
 import { ArrowUpRight, Github, Linkedin } from 'lucide-react';
 
+const designations = [
+  'a technology lead',
+  'a backend technical lead',
+  'a lead backend engineer',
+  'a senior software engineer',
+  'a senior Node.js developer',
+  'a senior backend developer',
+  'a Node.js specialist',
+];
+
 function ProfilePanel() {
+  const [designation, setDesignation] = useState('');
+
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setDesignation(designations[0]);
+      return;
+    }
+
+    let roleIndex = 0;
+    let deleting = false;
+    let currentText = '';
+    let timeoutId: ReturnType<typeof setTimeout>;
+
+    const typeEffect = () => {
+      const currentRole = designations[roleIndex];
+
+      if (!deleting) {
+        currentText = currentRole.slice(0, currentText.length + 1);
+        setDesignation(currentText);
+
+        if (currentText === currentRole) {
+          deleting = true;
+          timeoutId = setTimeout(typeEffect, 1600);
+        } else {
+          timeoutId = setTimeout(typeEffect, 75);
+        }
+      } else {
+        currentText = currentText.slice(0, -1);
+        setDesignation(currentText);
+
+        if (currentText.length === 0) {
+          deleting = false;
+          roleIndex = (roleIndex + 1) % designations.length;
+          timeoutId = setTimeout(typeEffect, 350);
+        } else {
+          timeoutId = setTimeout(typeEffect, 35);
+        }
+      }
+    };
+
+    timeoutId = setTimeout(typeEffect, 500);
+
+    return () => clearTimeout(timeoutId);
+  }, []);
+
   return (
     <aside className="profile-panel">
       <div className="profile-topline">
@@ -20,8 +76,14 @@ function ProfilePanel() {
           move business.
         </h1>
         <p className="hero-description">
-          I'm Mazhar — a backend engineer with <strong>9 years of experience </strong>
-          building APIs, microservices and dependable digital platforms with Node.js.
+          I'm Mazhar —{' '}
+          <span className="dynamic-designation" aria-live="off">
+            {designation}
+          </span>
+          <span className="hero-description-static">
+            with <strong>9 years of experience </strong>
+            building APIs, microservices and dependable digital platforms with Node.js.
+          </span>
         </p>
         <a
           className="text-action resume-download"

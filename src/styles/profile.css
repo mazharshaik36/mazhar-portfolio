@@ -192,3 +192,38 @@
   transform: translateY(-2px);
 }
 
+/* Dynamic homepage designation */
+.dynamic-designation {
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 1.25em;
+  font-weight: 600;
+}
+
+.dynamic-designation::after {
+  content: '';
+  display: inline-block;
+  width: 1px;
+  height: 0.9em;
+  margin-left: 2px;
+  background: var(--accent);
+  vertical-align: -0.08em;
+  animation: designation-caret 0.8s steps(1, end) infinite;
+}
+
+@keyframes designation-caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dynamic-designation::after {
+    animation: none;
+  }
+}
+
+.hero-description-static {
+  display: block;
+  margin-top: 5px;
+}
