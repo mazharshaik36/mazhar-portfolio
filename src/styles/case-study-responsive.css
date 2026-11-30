@@ -151,12 +151,10 @@
   }
 
   .case-study-tech-item {
-    min-height: 32px;
-    padding: 6px;
-  }
-
-  .case-study-tech-item strong {
-    font-size: 8px;
+    min-height: 28px;
+    padding: 6px 8px;
+    font-size: 10px;
+    letter-spacing: 0.01em;
   }
 
   .case-study-workspace {
