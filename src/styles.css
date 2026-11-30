@@ -3378,12 +3378,11 @@ a:focus-visible {
   justify-self: end;
 }
 
-/* RESPONSIVE */
-
+/* Tablet */
 @media (max-width: 900px) {
   .case-study-header {
     grid-template-columns: auto 1fr auto;
-    gap: 14px;
+    gap: 12px;
   }
 
   .case-study-project-timeline {
@@ -3398,26 +3397,37 @@ a:focus-visible {
   .case-study-timeline-label > span {
     display: none;
   }
-
-  .case-study-timeline-label {
-    font-size: 10px;
-  }
 }
 
+/* Mobile */
 @media (max-width: 520px) {
   .case-study-header {
     grid-template-columns: 1fr auto;
+    row-gap: 9px;
+    padding-top: 9px;
+    padding-bottom: 9px;
   }
 
   .case-study-project-timeline {
     grid-column: 1 / -1;
     grid-row: 2;
     width: 100%;
+    gap: 10px;
+  }
+
+  .case-study-timeline-item {
+    gap: 5px;
   }
 
   .case-study-timeline-label > span {
     display: inline;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 8px;
+  }
+
+  .case-study-timeline-label {
+    gap: 4px;
     font-size: 9px;
   }
 }
-
