@@ -1,3 +1,7 @@
+/* ==================================================
+   PROFILE PANEL
+   ================================================== */
+
 .profile-panel {
   min-height: 730px;
   padding: 27px 36px 24px;
@@ -27,6 +31,10 @@
   pointer-events: none;
 }
 
+/* ==================================================
+   PROFILE HEADER AND SHARED TYPOGRAPHY
+   ================================================== */
+
 .profile-topline,
 .profile-footer {
   display: flex;
@@ -36,6 +44,7 @@
   position: relative;
   z-index: 1;
 }
+
 .eyebrow,
 .profile-index,
 .hero-pretitle,
@@ -51,6 +60,7 @@
   font-family: var(--mono);
   letter-spacing: 0.1em;
 }
+
 .eyebrow {
   display: flex;
   align-items: center;
@@ -58,6 +68,7 @@
   font-size: 8px;
   color: var(--green);
 }
+
 .status-dot,
 .project-live-mark span {
   width: 6px;
@@ -67,22 +78,36 @@
   background: var(--green);
   box-shadow: 0 0 0 4px rgba(113, 214, 163, 0.1);
 }
+
+.status-dot {
+  flex-shrink: 0;
+}
+
 .profile-index {
   color: var(--faint);
   font-size: 8px;
+  white-space: nowrap;
 }
+
+/* ==================================================
+   HERO CONTENT
+   ================================================== */
 
 .hero-copy {
   position: relative;
   z-index: 1;
   margin: auto 0;
-  padding: 46px 0 38px;
+  padding: 38px 0 32px;
 }
+
 .hero-pretitle {
   color: var(--accent);
   font-size: 9px;
+  font-weight: 500;
+  line-height: 1.6;
   margin: 0 0 19px;
 }
+
 .hero-copy h1 {
   margin: 0;
   font-size: clamp(43px, 4.2vw, 66px);
@@ -90,10 +115,12 @@
   letter-spacing: -0.075em;
   font-weight: 800;
 }
+
 .hero-copy h1 span {
   color: transparent;
   -webkit-text-stroke: 1px var(--text);
 }
+
 .hero-description {
   max-width: 410px;
   margin: 24px 0 0;
@@ -101,9 +128,84 @@
   font-size: 12px;
   line-height: 1.95;
 }
+
 .hero-description strong {
   color: var(--text);
+  font-weight: 800;
 }
+
+/* ==================================================
+   STATIC PROFESSIONAL INTRODUCTION
+   ================================================== */
+
+.hero-introduction {
+  display: block;
+}
+
+.static-designation {
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 1.25em;
+  font-weight: 600;
+}
+
+.hero-description-static {
+  display: block;
+  margin-top: 5px;
+}
+
+/* ==================================================
+   RESUME DOWNLOAD BUTTON
+   ================================================== */
+
+.hero-copy .resume-download {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  margin-top: 24px;
+  padding: 10px 15px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.4;
+  text-decoration: none;
+  transition:
+    background 0.18s ease,
+    transform 0.18s ease,
+    border-color 0.18s ease;
+}
+
+.hero-copy .resume-download svg {
+  flex-shrink: 0;
+  color: inherit;
+}
+
+.hero-copy .resume-download:hover {
+  background: rgba(81, 111, 255, 0.08);
+  transform: translateY(-2px);
+  text-decoration: none;
+}
+
+.hero-copy .resume-download:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.hero-copy .resume-download:active {
+  transform: translateY(0);
+}
+
+/* ==================================================
+   EXISTING SHARED BUTTON STYLES
+   ================================================== */
 
 .hero-buttons {
   display: flex;
@@ -111,6 +213,7 @@
   gap: 21px;
   margin-top: 27px;
 }
+
 .primary-button {
   display: inline-flex;
   align-items: center;
@@ -125,10 +228,12 @@
     transform 0.15s,
     opacity 0.15s;
 }
+
 .primary-button:hover {
   transform: translateY(-2px);
   opacity: 0.9;
 }
+
 .secondary-button {
   display: inline-flex;
   align-items: center;
@@ -137,13 +242,18 @@
   font-weight: 700;
   color: var(--muted);
 }
+
 .secondary-button svg {
   color: var(--accent);
 }
 
+/* ==================================================
+   CAREER STATISTICS
+   ================================================== */
+
 .profile-stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
   padding: 21px 0;
   border-top: 1px solid var(--line);
@@ -151,79 +261,189 @@
   position: relative;
   z-index: 1;
 }
+
 .profile-stats div {
   display: flex;
   flex-direction: column;
   gap: 7px;
 }
+
 .profile-stats strong {
   font-size: 29px;
   letter-spacing: -0.06em;
 }
+
 .profile-stats strong span {
   color: var(--accent);
 }
+
 .profile-stats small {
   font-size: 7px;
+  line-height: 1.5;
   color: var(--faint);
 }
 
+/* ==================================================
+   PROFILE FOOTER AND SOCIAL LINKS
+   ================================================== */
+
 .profile-footer {
   padding-top: 21px;
+  padding-bottom: 4px;
   position: relative;
   z-index: 1;
+  flex-shrink: 0;
+  min-height: 44px;
+  box-sizing: border-box;
 }
+
 .profile-footer > span {
   color: var(--faint);
   font-size: 7px;
+  line-height: 1.6;
 }
+
 .socials {
   display: flex;
+  flex-shrink: 0;
   gap: 14px;
   color: var(--muted);
 }
+
 .socials a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
   transition:
     color 0.15s,
     transform 0.15s;
+}
+
+.socials a svg {
+  display: block;
+  flex-shrink: 0;
 }
 .socials a:hover {
   color: var(--accent);
   transform: translateY(-2px);
 }
 
-/* Dynamic homepage designation */
-.dynamic-designation {
-  color: var(--accent);
-  font-family: var(--mono);
-  font-size: 1.25em;
-  font-weight: 600;
+.socials a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 3px;
 }
 
-.dynamic-designation::after {
-  content: '';
-  display: inline-block;
-  width: 1px;
-  height: 0.9em;
-  margin-left: 2px;
-  background: var(--accent);
-  vertical-align: -0.08em;
-  animation: designation-caret 0.8s steps(1, end) infinite;
-}
+/* ==================================================
+   MOBILE RESPONSIVE STYLES
+   ================================================== */
 
-@keyframes designation-caret {
-  50% {
-    opacity: 0;
+@media (max-width: 600px) {
+  .profile-panel {
+    min-height: auto;
+    padding: 22px 20px 20px;
+    border-right: 0;
+  }
+
+  .profile-panel .hero-copy {
+    margin: 0;
+    padding: 30px 0 26px;
+  }
+
+  .profile-panel .hero-pretitle {
+    margin-bottom: 15px;
+    font-size: 9px;
+    letter-spacing: 0.08em;
+  }
+
+  .profile-panel .hero-copy h1 {
+    font-size: clamp(34px, 9vw, 46px);
+    line-height: 1.08;
+  }
+
+  .profile-panel .hero-description {
+    margin-top: 20px;
+    font-size: 12px;
+    line-height: 1.85;
+  }
+
+  .profile-panel .static-designation {
+    font-size: 1.15em;
+  }
+
+  .profile-panel .hero-description-static {
+    margin-top: 5px;
+  }
+
+  .profile-panel .resume-download {
+    margin-top: 20px;
+  }
+
+  .profile-panel .profile-stats {
+    padding: 17px 0;
+    gap: 8px;
+  }
+
+  .profile-panel .profile-stats strong {
+    font-size: 27px;
+  }
+
+  .profile-panel .profile-footer {
+    padding-top: 16px;
   }
 }
+
+/* ==================================================
+   NARROW MOBILE SCREENS
+   ================================================== */
+
+@media (max-width: 380px) {
+  .profile-panel {
+    padding: 18px 16px;
+  }
+
+  .profile-panel .hero-copy {
+    padding: 26px 0 22px;
+  }
+
+  .profile-panel .hero-pretitle {
+    font-size: 9px;
+  }
+
+  .profile-panel .hero-copy h1 {
+    font-size: clamp(30px, 9vw, 35px);
+  }
+
+  .profile-panel .profile-topline {
+    gap: 8px;
+  }
+
+  .profile-panel .profile-stats strong {
+    font-size: 25px;
+  }
+
+  .profile-panel .socials {
+    gap: 10px;
+  }
+}
+
+/* ==================================================
+   REDUCED-MOTION ACCESSIBILITY
+   ================================================== */
 
 @media (prefers-reduced-motion: reduce) {
-  .dynamic-designation::after {
-    animation: none;
+  .hero-copy .resume-download,
+  .primary-button,
+  .socials a {
+    transition: none;
   }
-}
 
-.hero-description-static {
-  display: block;
-  margin-top: 5px;
+  .hero-copy .resume-download:hover,
+  .primary-button:hover,
+  .socials a:hover {
+    transform: none;
+  }
 }

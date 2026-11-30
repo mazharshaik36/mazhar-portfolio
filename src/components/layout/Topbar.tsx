@@ -43,7 +43,7 @@ function Topbar({ theme, onToggleTheme }: TopbarProps) {
         </span>
 
         <div className="brand-info">
-          <span className="brand-name">MAZHAR SHAIK</span>
+          <span className="brand-name">MAZHAR HUSSAIN SHAIK</span>
 
           <span className="header-location mobile-location">
             <MapPin size={11} />

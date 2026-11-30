@@ -300,6 +300,6 @@ export const skillGroups = [
   },
 ];
 
-export const tabs = ['Overview', 'Expertise', 'Projects', 'Education', 'Experience'] as const;
+export const tabs = ['Overview', 'Experience', 'Expertise', 'Projects', 'Education'] as const;
 
 export type Tab = (typeof tabs)[number];

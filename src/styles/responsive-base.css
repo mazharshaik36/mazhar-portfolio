@@ -380,7 +380,13 @@
   }
 }
 
-/* Keep the left profile pane stable as right-side content changes */
+/* =========================================
+   DESKTOP PROFILE PANEL HEIGHT
+   ========================================= */
+
+/* Keep the left profile pane stable while
+   allowing it to accommodate its content. */
+
 @media (min-width: 821px) {
   .dashboard {
     align-items: start;
@@ -388,14 +394,15 @@
 
   .profile-panel {
     align-self: start;
-    height: min(790px, calc(100vh - 138px));
-    min-height: 730px;
+    height: auto;
+    min-height: max(730px, min(790px, calc(100vh - 138px)));
   }
 }
 
+/* Large desktop screens */
 @media (min-width: 1500px) {
   .profile-panel {
-    height: 800px;
+    height: auto;
+    min-height: 800px;
   }
 }
-

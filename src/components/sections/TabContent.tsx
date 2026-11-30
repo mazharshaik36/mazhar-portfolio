@@ -1,4 +1,3 @@
-
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowUpRight,
@@ -13,12 +12,7 @@ import {
   Workflow,
 } from 'lucide-react';
 
-import {
-  experience,
-  projects,
-  skillGroups,
-  type Tab,
-} from '../../data/portfolio';
+import { experience, projects, skillGroups, type Tab } from '../../data/portfolio';
 
 type TabContentProps = {
   activeTab: Tab;
@@ -73,23 +67,27 @@ function TabContent({
             </div>
 
             <p className="overview-copy">
-              I build backend systems that connect products, people and business workflows. My
-              experience spans{' '}
-              <strong>digital banking, eCommerce and enterprise platforms</strong>, with a
-              focus on clean APIs, service integration, data design and engineering quality.
+              I design and build scalable backend systems that connect products, people and business
+              workflows. My expertise spans{' '}
+              <strong>backend architecture, distributed systems and service integration</strong>,
+              with a focus on engineering quality, technical ownership and reliable delivery.
             </p>
 
             <div className="overview-grid">
               <article className="overview-card featured-card">
                 <span className="card-kicker">CORE SPECIALIZATION</span>
+
                 <div className="featured-icon">
                   <Code2 size={21} />
                 </div>
+
                 <h3>Node.js ecosystem</h3>
+
                 <p>
-                  Building production-ready services with Node.js, NestJS, Express.js and
-                  TypeScript.
+                  Designing and developing production-ready backend services using Node.js, NestJS,
+                  Express.js and TypeScript.
                 </p>
+
                 <div className="mini-tags">
                   <span>Node.js</span>
                   <span>NestJS</span>
@@ -99,46 +97,57 @@ function TabContent({
 
               <article className="overview-card">
                 <span className="card-kicker">ARCHITECTURE</span>
+
                 <div className="small-card-icon">
                   <Workflow size={19} />
                 </div>
+
                 <h3>Distributed systems</h3>
-                <p>Microservices, asynchronous workflows and event-driven communication.</p>
+
+                <p>Microservices, asynchronous workflows and event-driven architecture.</p>
               </article>
 
               <article className="overview-card">
                 <span className="card-kicker">DATA & SCALE</span>
+
                 <div className="small-card-icon">
                   <Database size={19} />
                 </div>
+
                 <h3>Data engineering</h3>
-                <p>Schema design, aggregation pipelines, query optimization and caching.</p>
+
+                <p>Data modeling, aggregation pipelines, query optimization and caching.</p>
               </article>
 
               <article className="overview-card">
                 <span className="card-kicker">ENGINEERING QUALITY</span>
+
                 <div className="small-card-icon">
                   <ShieldCheck size={19} />
                 </div>
+
                 <h3>Security & testing</h3>
-                <p>JWT, authorization, automated testing and reliable API delivery.</p>
+
+                <p>
+                  Authentication, authorization, automated testing and secure, reliable API
+                  delivery.
+                </p>
               </article>
             </div>
 
             <div className="overview-bottom">
               <div>
                 <span className="card-kicker">INDUSTRIES</span>
+
                 <div className="industry-list">
                   <span>Digital Banking</span>
                   <span>EdTech & eCommerce</span>
                   <span>Enterprise</span>
                 </div>
               </div>
-              <button
-                className="text-action"
-                onClick={() => onTabChange('Projects')}
-              >
-                Explore selected work <ArrowUpRight size={15} />
+
+              <button className="text-action" onClick={() => onTabChange('Experience')}>
+                Explore professional experience <ArrowUpRight size={15} />
               </button>
             </div>
           </motion.div>
@@ -155,13 +164,15 @@ function TabContent({
           >
             <div className="section-intro">
               <div>
-                <span className="section-kicker">02 / TECHNICAL CAPABILITIES</span>
+                <span className="section-kicker">03 / TECHNICAL CAPABILITIES</span>
+
                 <h2>
                   A toolkit for
                   <br />
                   <span>real-world systems.</span>
                 </h2>
               </div>
+
               <Terminal className="intro-spark" size={27} />
             </div>
 
@@ -180,9 +191,12 @@ function TabContent({
                       <span className="expertise-icon">
                         <Icon size={18} />
                       </span>
+
                       <span className="card-number">0{index + 1}</span>
                     </div>
+
                     <h3>{group.title}</h3>
+
                     <div className="skill-pills">
                       {group.skills.map((skill) => (
                         <span key={skill}>{skill}</span>
@@ -206,19 +220,21 @@ function TabContent({
           >
             <div className="section-intro">
               <div>
-                <span className="section-kicker">03 / SELECTED WORK</span>
+                <span className="section-kicker">04 / SELECTED WORK</span>
+
                 <h2>
                   Engineering across
                   <br />
                   <span>different domains.</span>
                 </h2>
               </div>
+
               <BriefcaseBusiness className="intro-spark" size={27} />
             </div>
 
             <p className="panel-lead">
-              Selected platforms from my professional experience. Project details are
-              presented at a high level.
+              Selected platforms from my professional experience. Project details are presented at a
+              high level.
             </p>
 
             <div className="project-explorer">
@@ -232,10 +248,12 @@ function TabContent({
                     onClick={() => onSelectProject(index)}
                   >
                     <span className="project-select-number">0{index + 1}</span>
+
                     <span className="project-select-name">
                       {project.name}
                       <small>{project.category}</small>
                     </span>
+
                     <ArrowUpRight size={16} />
                   </button>
                 ))}
@@ -244,6 +262,7 @@ function TabContent({
               <div className={`project-detail ${activeProject.color}`}>
                 <div className="project-detail-top">
                   <span className="card-kicker">{activeProject.client}</span>
+
                   <span className="project-live-mark">
                     <span /> PROFESSIONAL PROJECT
                   </span>
@@ -254,7 +273,9 @@ function TabContent({
                 </div>
 
                 <span className="project-category">{activeProject.category}</span>
+
                 <h3>{activeProject.name}</h3>
+
                 <p>{activeProject.description}</p>
 
                 <div className="project-stack">
@@ -263,18 +284,14 @@ function TabContent({
                   ))}
                 </div>
 
-                <button
-                  className="text-action case-study-trigger"
-                  onClick={onOpenCaseStudy}
-                >
+                <button className="text-action case-study-trigger" onClick={onOpenCaseStudy}>
                   Explore case study <ArrowUpRight size={16} />
                 </button>
               </div>
             </div>
 
             <div className="project-disclaimer">
-              PROJECT SUMMARIES ARE HIGH-LEVEL AND EXCLUDE CONFIDENTIAL IMPLEMENTATION
-              DETAILS.
+              PROJECT SUMMARIES ARE HIGH-LEVEL AND EXCLUDE CONFIDENTIAL IMPLEMENTATION DETAILS.
             </div>
           </motion.div>
         )}
@@ -290,18 +307,20 @@ function TabContent({
           >
             <div className="section-intro">
               <div>
-                <span className="section-kicker">04 / ACADEMIC BACKGROUND</span>
+                <span className="section-kicker">05 / ACADEMIC BACKGROUND</span>
+
                 <h2>
                   Education &<br />
                   <span>certifications.</span>
                 </h2>
               </div>
+
               <GraduationCap className="intro-spark" size={27} />
             </div>
 
             <p className="panel-lead">
-              Academic foundation and professional certification supporting my journey in
-              software engineering and enterprise development.
+              Academic foundation and professional certification supporting my journey in software
+              engineering and enterprise development.
             </p>
 
             <div className="education-grid">
@@ -310,12 +329,16 @@ function TabContent({
                   <div className="education-icon">
                     <GraduationCap size={23} />
                   </div>
+
                   <span className="education-year">2012</span>
                 </div>
 
                 <span className="card-kicker">ACADEMIC QUALIFICATION</span>
+
                 <h3>B.Tech</h3>
+
                 <h4>Computer Science and Engineering</h4>
+
                 <p className="education-institution">Madina Engineering College</p>
 
                 <div className="education-meta">
@@ -329,12 +352,16 @@ function TabContent({
                   <div className="education-icon">
                     <Award size={23} />
                   </div>
+
                   <span className="education-year">2021 – 2023</span>
                 </div>
 
                 <span className="card-kicker">PROFESSIONAL CERTIFICATION</span>
+
                 <h3>MuleSoft Certified Developer</h3>
+
                 <h4>Level 1 · MCD</h4>
+
                 <p className="education-institution">Issued by MuleSoft</p>
 
                 <div className="education-meta">
@@ -346,6 +373,7 @@ function TabContent({
 
             <div className="education-note">
               <Sparkles size={16} />
+
               <span>
                 Combining academic fundamentals with industry-recognized technical expertise.
               </span>
@@ -364,13 +392,15 @@ function TabContent({
           >
             <div className="section-intro">
               <div>
-                <span className="section-kicker">05 / CAREER JOURNEY</span>
+                <span className="section-kicker">02 / CAREER JOURNEY</span>
+
                 <h2>
                   Experience that
                   <br />
                   <span>keeps compounding.</span>
                 </h2>
               </div>
+
               <BriefcaseBusiness className="intro-spark" size={27} />
             </div>
 
@@ -390,10 +420,12 @@ function TabContent({
                     onClick={() => onSelectJob(index)}
                   >
                     <span className="experience-number">0{index + 1}</span>
+
                     <span>
                       {job.company}
                       <small>{job.period}</small>
                     </span>
+
                     <ArrowUpRight size={14} />
                   </button>
                 ))}
@@ -401,9 +433,13 @@ function TabContent({
 
               <article className="experience-detail">
                 <span className="card-kicker">{activeJob.period}</span>
+
                 <h3>{activeJob.role}</h3>
+
                 <h4>{activeJob.company}</h4>
+
                 <div className="experience-project">{activeJob.project}</div>
+
                 <p>{activeJob.description}</p>
 
                 <ul>
