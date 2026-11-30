@@ -9,7 +9,7 @@
   --surface-2: #151e2e;
   --text: #f3f5fa;
   --muted: #9aa5b8;
-  --faint: #68758a;
+  --faint: #7e8ba0;
   --line: rgba(255, 255, 255, 0.09);
   --accent: #8da8ff;
   --accent-2: #a995ff;
@@ -27,7 +27,7 @@
   --surface-2: #edf1f8;
   --text: #172033;
   --muted: #58657a;
-  --faint: #8290a4;
+  --faint: #64748b;
   --line: rgba(20, 35, 60, 0.12);
   --accent: #4269d5;
   --accent-2: #795bd4;
@@ -71,4 +71,3 @@ a:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 4px;
 }
-
