@@ -1,0 +1,15 @@
+.dashboard {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(360px, 0.88fr) minmax(0, 1.35fr);
+  max-width: 1500px;
+  min-height: min(790px, calc(100vh - 112px));
+  margin: 26px auto 0;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  overflow: hidden;
+  background: var(--panel);
+  box-shadow: 0 28px 100px rgba(0, 0, 0, 0.16);
+}
+

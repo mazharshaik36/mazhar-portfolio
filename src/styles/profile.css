@@ -1,0 +1,194 @@
+.profile-panel {
+  min-height: 730px;
+  padding: 27px 36px 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+  overflow: hidden;
+  border-right: 1px solid var(--line);
+  background:
+    radial-gradient(circle at 75% 38%, rgba(81, 111, 255, 0.15), transparent 32%),
+    linear-gradient(150deg, var(--surface), var(--panel) 72%);
+}
+
+.profile-panel::after {
+  content: '';
+  position: absolute;
+  width: 330px;
+  height: 330px;
+  border: 1px solid rgba(141, 168, 255, 0.1);
+  border-radius: 50%;
+  right: -180px;
+  top: 180px;
+  box-shadow:
+    0 0 0 35px rgba(141, 168, 255, 0.025),
+    0 0 0 70px rgba(141, 168, 255, 0.02);
+  pointer-events: none;
+}
+
+.profile-topline,
+.profile-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  position: relative;
+  z-index: 1;
+}
+.eyebrow,
+.profile-index,
+.hero-pretitle,
+.profile-stats small,
+.profile-footer > span,
+.section-kicker,
+.card-kicker,
+.content-counter,
+.content-footer,
+.project-live-mark,
+.project-disclaimer,
+.card-number {
+  font-family: var(--mono);
+  letter-spacing: 0.1em;
+}
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 8px;
+  color: var(--green);
+}
+.status-dot,
+.project-live-mark span {
+  width: 6px;
+  height: 6px;
+  display: inline-block;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 0 4px rgba(113, 214, 163, 0.1);
+}
+.profile-index {
+  color: var(--faint);
+  font-size: 8px;
+}
+
+.hero-copy {
+  position: relative;
+  z-index: 1;
+  margin: auto 0;
+  padding: 46px 0 38px;
+}
+.hero-pretitle {
+  color: var(--accent);
+  font-size: 9px;
+  margin: 0 0 19px;
+}
+.hero-copy h1 {
+  margin: 0;
+  font-size: clamp(43px, 4.2vw, 66px);
+  line-height: 1.06;
+  letter-spacing: -0.075em;
+  font-weight: 800;
+}
+.hero-copy h1 span {
+  color: transparent;
+  -webkit-text-stroke: 1px var(--text);
+}
+.hero-description {
+  max-width: 410px;
+  margin: 24px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.95;
+}
+.hero-description strong {
+  color: var(--text);
+}
+
+.hero-buttons {
+  display: flex;
+  align-items: center;
+  gap: 21px;
+  margin-top: 27px;
+}
+.primary-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 17px;
+  border-radius: 5px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 10px;
+  font-weight: 800;
+  transition:
+    transform 0.15s,
+    opacity 0.15s;
+}
+.primary-button:hover {
+  transform: translateY(-2px);
+  opacity: 0.9;
+}
+.secondary-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.secondary-button svg {
+  color: var(--accent);
+}
+
+.profile-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  padding: 21px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  position: relative;
+  z-index: 1;
+}
+.profile-stats div {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.profile-stats strong {
+  font-size: 29px;
+  letter-spacing: -0.06em;
+}
+.profile-stats strong span {
+  color: var(--accent);
+}
+.profile-stats small {
+  font-size: 7px;
+  color: var(--faint);
+}
+
+.profile-footer {
+  padding-top: 21px;
+  position: relative;
+  z-index: 1;
+}
+.profile-footer > span {
+  color: var(--faint);
+  font-size: 7px;
+}
+.socials {
+  display: flex;
+  gap: 14px;
+  color: var(--muted);
+}
+.socials a {
+  transition:
+    color 0.15s,
+    transform 0.15s;
+}
+.socials a:hover {
+  color: var(--accent);
+  transform: translateY(-2px);
+}
+

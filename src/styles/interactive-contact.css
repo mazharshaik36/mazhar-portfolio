@@ -1,0 +1,53 @@
+/* Interactive contact reveal */
+.header-contact {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.header-contact:focus-visible,
+.primary-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.primary-button {
+  border: 0;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.contact-reveal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 11px 18px;
+  overflow: hidden;
+  margin-top: 17px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+}
+
+.contact-reveal a {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  transition: color 0.18s ease;
+}
+
+.contact-reveal a svg {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.contact-reveal a:hover {
+  color: var(--text);
+}
+

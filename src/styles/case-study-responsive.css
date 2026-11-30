@@ -1,0 +1,308 @@
+@media (min-width: 601px) and (max-width: 900px) {
+  .case-study-overlay {
+    padding: 18px;
+  }
+
+  .case-study-modal {
+    width: 100%;
+    height: calc(100dvh - 36px);
+    max-height: calc(100dvh - 36px);
+  }
+
+  .case-study-header {
+    grid-template-columns: auto 1fr auto;
+    gap: 12px;
+    padding-left: 17px;
+    padding-right: 17px;
+  }
+
+  .case-study-project-timeline {
+    gap: 10px;
+  }
+
+  .case-study-timeline-item {
+    width: auto;
+    flex: 1;
+  }
+
+  .case-study-timeline-label {
+    gap: 5px;
+    font-size: 9px;
+  }
+
+  .case-study-hero {
+    padding: 13px 20px;
+    gap: 16px;
+  }
+
+  .case-study-workspace {
+    grid-template-columns: 190px minmax(0, 1fr);
+  }
+
+  .case-study-sidebar {
+    padding: 17px 12px;
+  }
+
+  .case-study-detail {
+    padding: 22px 18px;
+  }
+
+  .case-study-points {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* =========================================
+   MOBILE
+========================================= */
+
+@media (max-width: 600px) {
+  .case-study-overlay {
+    padding: 10px;
+  }
+
+  .case-study-modal {
+    width: 100%;
+    height: calc(100dvh - 20px);
+    max-height: calc(100dvh - 20px);
+    border-radius: 15px;
+  }
+
+  .case-study-header {
+    min-height: 0;
+    grid-template-columns: 1fr auto;
+    row-gap: 10px;
+    padding: 9px 13px;
+  }
+
+  .case-study-brand {
+    gap: 8px;
+  }
+
+  .case-study-brand-icon {
+    width: 30px;
+    height: 30px;
+  }
+
+  .case-study-project-timeline {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100%;
+    gap: 10px;
+  }
+
+  .case-study-timeline-item {
+    width: auto;
+    flex: 1;
+    gap: 5px;
+  }
+
+  .case-study-timeline-label {
+    gap: 4px;
+    font-size: 8px;
+  }
+
+  .case-study-timeline-label strong {
+    font-size: 8px;
+  }
+
+  .case-study-timeline-label > span {
+    display: inline;
+    font-size: 8px;
+  }
+
+  .case-study-close {
+    width: 32px;
+    height: 32px;
+  }
+
+  .case-study-hero {
+    grid-template-columns: 1fr;
+    gap: 11px;
+    padding: 12px 15px;
+  }
+
+  .case-study-hero-copy h1 {
+    margin: 5px 0 7px;
+    font-size: 27px;
+  }
+
+  .case-study-hero-copy > p {
+    font-size: 10px;
+    line-height: 1.55;
+  }
+
+  .case-study-meta {
+    gap: 7px 12px;
+    margin-top: 9px;
+  }
+
+  .case-study-meta span {
+    font-size: 7px;
+  }
+
+  .case-study-tech-panel {
+    padding: 10px 12px;
+  }
+
+  .case-study-tech-grid {
+    gap: 5px;
+    margin-top: 8px;
+  }
+
+  .case-study-tech-item {
+    min-height: 32px;
+    padding: 6px;
+  }
+
+  .case-study-tech-item strong {
+    font-size: 8px;
+  }
+
+  .case-study-workspace {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .case-study-sidebar {
+    flex-shrink: 0;
+    padding: 9px 12px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .case-study-sidebar > .card-kicker,
+  .case-study-sidebar-note {
+    display: none;
+  }
+
+  .case-study-navigation {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+    margin: 0;
+  }
+
+  .case-study-nav-item {
+    min-height: 46px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 5px 2px;
+    font-size: 7px;
+    text-align: center;
+  }
+
+  .case-study-nav-number {
+    font-size: 7px;
+  }
+
+  .case-study-nav-item > svg {
+    display: none;
+  }
+
+  .case-study-detail {
+    flex: 1;
+    min-height: 0;
+    padding: 17px 13px;
+    overflow-y: auto;
+  }
+
+  .case-study-detail-top {
+    align-items: flex-start;
+  }
+
+  .case-study-detail-company {
+    font-size: 7px;
+  }
+
+  .case-study-detail h2 {
+    margin-top: 12px;
+    font-size: 29px;
+  }
+
+  .case-study-detail-subtitle {
+    font-size: 7px;
+  }
+
+  .case-study-points {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    margin-top: 17px;
+  }
+
+  .case-study-point {
+    min-height: 0;
+    padding: 12px;
+    grid-template-columns: 22px minmax(0, 1fr) 14px;
+    gap: 7px;
+  }
+
+  .case-study-point p {
+    font-size: 10px;
+    line-height: 1.7;
+  }
+
+  .case-study-section-controls {
+    margin-top: 17px;
+    padding-top: 12px;
+  }
+
+  .case-study-section-controls button {
+    padding: 8px;
+    font-size: 8px;
+  }
+
+  .case-study-footer {
+    min-height: 34px;
+    padding: 0 12px;
+    font-size: 6px;
+  }
+}
+
+/* =========================================
+   VERY SMALL PHONES
+========================================= */
+
+@media (max-width: 370px) {
+  .case-study-hero-copy h1 {
+    font-size: 24px;
+  }
+
+  .case-study-project-timeline {
+    gap: 5px;
+  }
+
+  .case-study-timeline-label {
+    gap: 3px;
+    font-size: 7px;
+  }
+
+  .case-study-timeline-label > span {
+    font-size: 7px;
+  }
+
+  .case-study-navigation {
+    gap: 3px;
+  }
+
+  .case-study-nav-item {
+    font-size: 6px;
+  }
+
+  .case-study-detail {
+    padding-left: 11px;
+    padding-right: 11px;
+  }
+
+  .case-study-detail h2 {
+    font-size: 26px;
+  }
+
+  .case-study-footer {
+    font-size: 5px;
+  }
+}

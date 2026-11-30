@@ -1,0 +1,110 @@
+.experience-explorer {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.75fr) minmax(0, 1.35fr);
+  gap: 14px;
+  margin-top: 22px;
+}
+.experience-list {
+  border-top: 1px solid var(--line);
+}
+.experience-select {
+  width: 100%;
+  min-height: 57px;
+  padding: 9px 8px;
+  display: grid;
+  grid-template-columns: 23px 1fr 14px;
+  align-items: center;
+  gap: 7px;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 9px;
+  font-weight: 700;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.experience-select:hover,
+.experience-select.selected {
+  background: var(--surface);
+  color: var(--text);
+}
+.experience-select.selected {
+  box-shadow: inset 2px 0 var(--accent);
+}
+.experience-number {
+  color: var(--accent);
+  font: 8px var(--mono);
+}
+.experience-select small {
+  display: block;
+  margin-top: 4px;
+  color: var(--faint);
+  font: 7px var(--mono);
+}
+.experience-select > svg {
+  color: var(--faint);
+}
+
+.experience-detail {
+  padding: 19px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.015);
+}
+.experience-detail h3 {
+  margin: 10px 0 4px;
+  font-size: 17px;
+  letter-spacing: -0.04em;
+}
+.experience-detail h4 {
+  margin: 0;
+  color: var(--accent);
+  font-size: 11px;
+}
+.experience-project {
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 9px;
+}
+.experience-detail > p {
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 1.8;
+}
+.experience-detail ul {
+  padding-left: 15px;
+  color: var(--muted);
+  font-size: 8px;
+  line-height: 1.8;
+}
+.experience-detail li {
+  padding-left: 3px;
+  margin-bottom: 4px;
+}
+.experience-detail li::marker {
+  color: var(--accent);
+}
+.experience-detail .project-stack {
+  margin-top: 13px;
+}
+
+.content-footer {
+  min-height: 44px;
+  padding: 0 34px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  color: var(--faint);
+  font-size: 7px;
+}
+.footer-dot {
+  color: var(--accent);
+  padding: 0 4px;
+}
+

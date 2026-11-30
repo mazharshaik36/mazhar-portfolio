@@ -1,0 +1,74 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap');
+
+:root {
+  font-family: 'Manrope', sans-serif;
+  color-scheme: dark;
+  --bg: #080b12;
+  --panel: #0d121d;
+  --surface: #111827;
+  --surface-2: #151e2e;
+  --text: #f3f5fa;
+  --muted: #9aa5b8;
+  --faint: #68758a;
+  --line: rgba(255, 255, 255, 0.09);
+  --accent: #8da8ff;
+  --accent-2: #a995ff;
+  --green: #71d6a3;
+  --mono: 'DM Mono', monospace;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #edf0f5;
+  --panel: #f8f9fc;
+  --surface: #fff;
+  --surface-2: #edf1f8;
+  --text: #172033;
+  --muted: #58657a;
+  --faint: #8290a4;
+  --line: rgba(20, 35, 60, 0.12);
+  --accent: #4269d5;
+  --accent-2: #795bd4;
+  --green: #269b68;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100%;
+}
+
+html {
+  scroll-behavior: auto;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+}
+
+button,
+a {
+  font: inherit;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+button {
+  color: inherit;
+}
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
