@@ -1,101 +1,315 @@
+/* ========================================
+   TOPBAR
+======================================== */
+
 .topbar {
   height: 76px;
   box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 16px;
 
-  margin-top: 14px;
+  margin-top: 0;
   padding: 0 24px;
 
   border: 1px solid var(--line);
   border-radius: 0 0 18px 18px;
+
   position: sticky;
-  top: 12px;
+  top: 0;
   z-index: 100;
 
-  margin-top: 0;
-  top: 0;
   background:
     radial-gradient(ellipse 420px 180px at 12% 5%, rgba(83, 112, 255, 0.1), transparent 70%),
     radial-gradient(ellipse 420px 180px at 90% 95%, rgba(132, 104, 255, 0.08), transparent 70%),
     var(--bg);
 }
 
+/* ========================================
+   BRAND
+======================================== */
+
 .brand {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
+  text-decoration: none;
 }
+
 .brand-symbol {
   width: 36px;
   height: 36px;
   min-width: 36px;
+  flex-shrink: 0;
+
   display: flex;
   align-items: center;
   justify-content: center;
+
   box-sizing: border-box;
   border: 1px solid var(--line);
   border-radius: 11px;
+
   font-size: 19px;
   font-weight: 800;
   letter-spacing: normal;
   line-height: 1;
+
   padding: 0;
   background: var(--surface);
 }
+
 .brand-symbol span {
   color: var(--accent);
 }
+
+.brand-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+}
+
 .brand-name {
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.15em;
+  white-space: nowrap;
+  line-height: 1.4;
 }
+
+/* ========================================
+   HEADER RIGHT
+======================================== */
 
 .header-right {
   display: flex;
   align-items: center;
   gap: 20px;
+  flex-shrink: 0;
 }
+
 .header-location {
   display: flex;
   align-items: center;
   gap: 7px;
+
   color: var(--muted);
   font: 9px var(--mono);
   letter-spacing: 0.09em;
+  white-space: nowrap;
 }
+
 .header-location svg {
   color: var(--accent);
+  flex-shrink: 0;
 }
+
+.desktop-location {
+  display: flex;
+}
+
+.mobile-location {
+  display: none;
+}
+
+/* ========================================
+   THEME TOGGLE
+======================================== */
 
 .theme-toggle {
   width: 36px;
   height: 36px;
+  min-width: 36px;
+  flex-shrink: 0;
+
   display: grid;
   place-items: center;
+
+  box-sizing: border-box;
+  padding: 0;
+
   border: 1px solid var(--line);
   border-radius: 50%;
   background: var(--surface);
+
   cursor: pointer;
+
   transition:
     border-color 0.15s,
     transform 0.15s;
 }
+
 .theme-toggle:hover {
   border-color: var(--accent);
   transform: rotate(12deg);
+}
+
+/* ========================================
+   HEADER CONTACT
+======================================== */
+
+.header-contact-wrap {
+  position: relative;
+  flex-shrink: 0;
 }
 
 .header-contact {
   display: flex;
   align-items: center;
   gap: 8px;
+
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.08em;
+  white-space: nowrap;
+
+  cursor: pointer;
 }
+
 .header-contact svg {
   color: var(--accent);
+  flex-shrink: 0;
+}
+
+/* ========================================
+   TABLET AND MOBILE
+======================================== */
+
+@media (max-width: 768px) {
+  .topbar {
+    height: 64px;
+    padding: 0 14px;
+    gap: 10px;
+  }
+
+  .brand {
+    gap: 8px;
+  }
+
+  .brand-symbol {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    font-size: 18px;
+    border-radius: 10px;
+  }
+
+  .brand-info {
+    gap: 3px;
+  }
+
+  .brand-name {
+    font-size: 10px;
+    letter-spacing: 0.08em;
+  }
+
+  .topbar .desktop-location {
+    display: none;
+  }
+
+  .topbar .mobile-location {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+
+    font-size: 8px;
+    letter-spacing: 0.04em;
+    line-height: 1.4;
+  }
+
+  .header-right {
+    gap: 10px;
+  }
+
+  .theme-toggle {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+  }
+
+  .theme-toggle svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .header-contact {
+    font-size: 10px;
+    gap: 4px;
+    letter-spacing: 0.04em;
+    padding: 0;
+  }
+
+  .header-contact svg {
+    width: 13px;
+    height: 13px;
+  }
+}
+
+/* ========================================
+   SMALL MOBILE DEVICES
+======================================== */
+
+@media (max-width: 380px) {
+  .topbar {
+    height: 60px;
+    padding: 0 10px;
+    gap: 8px;
+  }
+
+  .brand {
+    gap: 6px;
+  }
+
+  .brand-symbol {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    font-size: 16px;
+    border-radius: 9px;
+  }
+
+  .brand-name {
+    font-size: 9px;
+    letter-spacing: 0.05em;
+  }
+
+  .topbar .mobile-location {
+    font-size: 7px;
+    letter-spacing: 0.02em;
+  }
+
+  .mobile-location svg {
+    width: 10px;
+    height: 10px;
+  }
+
+  .header-right {
+    gap: 8px;
+  }
+
+  .theme-toggle {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+  }
+
+  .theme-toggle svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .header-contact {
+    font-size: 9px;
+    gap: 3px;
+  }
+
+  .header-contact svg {
+    width: 12px;
+    height: 12px;
+  }
 }

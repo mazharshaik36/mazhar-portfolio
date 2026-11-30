@@ -1,17 +1,26 @@
+/* ========================================
+   TAB NAVIGATION
+======================================== */
+
 .tab-bar {
   min-height: 66px;
   padding: 0 34px;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 24px;
+  box-sizing: border-box;
   border-bottom: 1px solid var(--line);
 }
+
 .tab-list {
   display: flex;
   align-items: stretch;
   gap: 25px;
   height: 66px;
+  min-width: 0;
 }
+
 .tab-button {
   position: relative;
   padding: 0 2px;
@@ -21,12 +30,16 @@
   cursor: pointer;
   font-size: 10px;
   font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: color 0.15s;
 }
+
 .tab-button:hover,
 .tab-button.active {
   color: var(--text);
 }
+
 .tab-indicator {
   position: absolute;
   height: 2px;
@@ -36,9 +49,95 @@
   background: var(--accent);
   border-radius: 5px;
 }
+
 .content-counter {
   color: var(--faint);
   font-size: 8px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ========================================
+   TABLET AND MOBILE
+======================================== */
+
+@media (max-width: 768px) {
+  .tab-bar {
+    min-height: 56px;
+    padding: 0 14px;
+    gap: 14px;
+  }
+
+  .tab-list {
+    height: 56px;
+    gap: 16px;
+    flex: 1;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .tab-list::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tab-button {
+    font-size: 10px;
+  }
+
+  .tab-indicator {
+    bottom: 0;
+  }
+
+  .content-counter {
+    font-size: 8px;
+  }
+}
+
+/* ========================================
+   SMALL MOBILE DEVICES
+======================================== */
+
+@media (max-width: 480px) {
+  .tab-bar {
+    min-height: 52px;
+    padding: 0 12px;
+    gap: 12px;
+  }
+
+  .tab-list {
+    height: 52px;
+    gap: 10px;
+  }
+
+  .tab-button {
+    font-size: 9px;
+    padding: 0 1px;
+  }
+
+  .content-counter {
+    font-size: 8px;
+  }
+}
+
+@media (max-width: 380px) {
+  .tab-bar {
+    padding: 0 10px;
+    gap: 10px;
+  }
+
+  .tab-list {
+    gap: 8px;
+  }
+
+  .tab-button {
+    font-size: 8px;
+  }
+
+  .content-counter {
+    font-size: 7px;
+  }
 }
 
 .panel-content {
@@ -372,4 +471,3 @@
   color: var(--faint);
   font-size: 7px;
 }
-

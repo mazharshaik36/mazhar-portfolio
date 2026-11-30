@@ -1,14 +1,6 @@
-
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import {
-  ArrowUpRight,
-  Mail,
-  MapPin,
-  Moon,
-  Phone,
-  Sun,
-} from 'lucide-react';
+import { ArrowUpRight, Mail, MapPin, Moon, Phone, Sun } from 'lucide-react';
 
 type TopbarProps = {
   theme: 'dark' | 'light';
@@ -23,10 +15,7 @@ function Topbar({ theme, onToggleTheme }: TopbarProps) {
     if (!showHeaderContact) return;
 
     const handleOutsideClick = (event: MouseEvent) => {
-      if (
-        contactRef.current &&
-        !contactRef.current.contains(event.target as Node)
-      ) {
+      if (contactRef.current && !contactRef.current.contains(event.target as Node)) {
         setShowHeaderContact(false);
       }
     };
@@ -52,12 +41,21 @@ function Topbar({ theme, onToggleTheme }: TopbarProps) {
         <span className="brand-symbol">
           M<span></span>
         </span>
-        <span className="brand-name">MAZHAR SHAIK</span>
+
+        <div className="brand-info">
+          <span className="brand-name">MAZHAR SHAIK</span>
+
+          <span className="header-location mobile-location">
+            <MapPin size={11} />
+            BANGALORE, INDIA
+          </span>
+        </div>
       </a>
 
       <div className="header-right">
-        <span className="header-location">
-          <MapPin size={13} /> BANGALORE, INDIA
+        <span className="header-location desktop-location">
+          <MapPin size={13} />
+          BANGALORE, INDIA
         </span>
 
         <button
@@ -77,7 +75,8 @@ function Topbar({ theme, onToggleTheme }: TopbarProps) {
             aria-controls="header-contact-reveal"
             onClick={() => setShowHeaderContact((visible) => !visible)}
           >
-            LET'S TALK <ArrowUpRight size={14} />
+            LET'S TALK
+            <ArrowUpRight size={14} />
           </button>
 
           <AnimatePresence initial={false}>
