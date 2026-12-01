@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import DetailModal from '../modals/DetailModal';
 import {
@@ -45,10 +45,13 @@ function TabContent({
   const reduceMotion = useReducedMotion();
   const [experienceOpen, setExperienceOpen] = useState(false);
   const [expertiseIndex, setExpertiseIndex] = useState<number | null>(null);
-  useEffect(() => {
+  const [previousTab, setPreviousTab] = useState(activeTab);
+
+  if (previousTab !== activeTab) {
+    setPreviousTab(activeTab);
     if (activeTab !== 'Experience') setExperienceOpen(false);
     if (activeTab !== 'Expertise') setExpertiseIndex(null);
-  }, [activeTab]);
+  }
 
   const ProjectIcon = activeProject.icon;
   const projectExperience = experience.find(
