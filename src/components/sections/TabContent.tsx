@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { useEffect, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import DetailModal from '../modals/DetailModal';
 import {
   ArrowUpRight,
@@ -42,8 +42,14 @@ function TabContent({
   activeProject,
   activeJob,
 }: TabContentProps) {
+  const reduceMotion = useReducedMotion();
   const [experienceOpen, setExperienceOpen] = useState(false);
   const [expertiseIndex, setExpertiseIndex] = useState<number | null>(null);
+  useEffect(() => {
+    if (activeTab !== 'Experience') setExperienceOpen(false);
+    if (activeTab !== 'Expertise') setExpertiseIndex(null);
+  }, [activeTab]);
+
   const ProjectIcon = activeProject.icon;
   const projectExperience = experience.find(
     (job) => job.caseStudyId === activeProject.id
@@ -56,16 +62,22 @@ function TabContent({
 
   const relatedProject = relatedProjectIndex >= 0 ? projects[relatedProjectIndex] : undefined;
   return (
-    <div className="panel-content">
-      <AnimatePresence mode="wait" initial={false}>
+    <div
+      className="panel-content"
+      id="portfolio-tab-panel"
+      role="tabpanel"
+      aria-labelledby={`portfolio-tab-${activeTab.toLowerCase()}`}
+      tabIndex={0}
+    >
+      <>
         {activeTab === 'Overview' && (
           <motion.div
             key="overview"
             className="tab-view overview-view"
-            initial={{ opacity: 0, y: 9 }}
+            initial={reduceMotion ? false : { opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -7 }}
-            transition={{ duration: 0.18 }}
+            
+            transition={{ duration: reduceMotion ? 0 : 0.16 }}
           >
             <div className="section-intro">
               <div>
@@ -159,7 +171,17 @@ function TabContent({
                 </div>
               </div>
 
-              <button className="text-action" onClick={() => onTabChange('Experience')}>
+              <button
+                  className="text-action"
+                  type="button"
+                  onClick={() => {
+                    onTabChange('Experience');
+
+                    document
+                      .getElementById('portfolio-tab-experience')
+                      ?.focus();
+                  }}
+                >
                 Explore professional experience <ArrowUpRight size={15} />
               </button>
             </div>
@@ -170,10 +192,10 @@ function TabContent({
           <motion.div
             key="expertise"
             className="tab-view expertise-view"
-            initial={{ opacity: 0, y: 9 }}
+            initial={reduceMotion ? false : { opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -7 }}
-            transition={{ duration: 0.18 }}
+            
+            transition={{ duration: reduceMotion ? 0 : 0.16 }}
           >
             <div className="section-intro">
               <div>
@@ -244,10 +266,10 @@ function TabContent({
           <motion.div
             key="projects"
             className="tab-view projects-view"
-            initial={{ opacity: 0, y: 9 }}
+            initial={reduceMotion ? false : { opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -7 }}
-            transition={{ duration: 0.18 }}
+            
+            transition={{ duration: reduceMotion ? 0 : 0.16 }}
           >
             <div className="section-intro">
               <div>
@@ -361,10 +383,10 @@ function TabContent({
           <motion.div
             key="education"
             className="tab-view education-view"
-            initial={{ opacity: 0, y: 9 }}
+            initial={reduceMotion ? false : { opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -7 }}
-            transition={{ duration: 0.18 }}
+            
+            transition={{ duration: reduceMotion ? 0 : 0.16 }}
           >
             <div className="section-intro">
               <div>
@@ -446,10 +468,10 @@ function TabContent({
           <motion.div
             key="experience"
             className="tab-view experience-view"
-            initial={{ opacity: 0, y: 9 }}
+            initial={reduceMotion ? false : { opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -7 }}
-            transition={{ duration: 0.18 }}
+            
+            transition={{ duration: reduceMotion ? 0 : 0.16 }}
           >
             <div className="section-intro">
               <div>
@@ -644,9 +666,9 @@ function TabContent({
             </div>
           </motion.div>
         )}
-      </AnimatePresence>
+      </>
 
-      {experienceOpen && (
+      {activeTab === 'Experience' && experienceOpen && (
         <DetailModal
           title={activeJob.role}
           subtitle={`${activeJob.company} · ${activeJob.period}`}
@@ -674,7 +696,7 @@ function TabContent({
         </DetailModal>
       )}
 
-      {expertiseIndex !== null && (
+      {activeTab === 'Expertise' && expertiseIndex !== null && (
         <DetailModal
           title={skillGroups[expertiseIndex].title}
           subtitle={`${skillGroups[expertiseIndex].skills.length} technical skills`}

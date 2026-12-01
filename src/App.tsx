@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { experience, projects, type Tab } from './data/portfolio';
+import { experience, projects, tabs, type Tab } from './data/portfolio';
 
 import Topbar from './components/layout/Topbar';
 import ProfilePanel from './components/layout/ProfilePanel';
@@ -9,12 +9,19 @@ import ContentFooter from './components/layout/ContentFooter';
 import TabContent from './components/sections/TabContent';
 import CaseStudyModal from './components/modals/CaseStudyModal';
 
+function getTabFromHash(): Tab {
+  const hash = window.location.hash.slice(1).toLowerCase();
+
+  return tabs.find((tab) => tab.toLowerCase() === hash)
+    ?? 'Overview';
+}
+
 function App() {
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     return localStorage.getItem('portfolio-theme') === 'light' ? 'light' : 'dark';
   });
 
-  const [activeTab, setActiveTab] = useState<Tab>('Overview');
+  const [activeTab, setActiveTab] = useState<Tab>(getTabFromHash);
   const [selectedProject, setSelectedProject] = useState(0);
   const [selectedJob, setSelectedJob] = useState(0);
   const [showCaseStudy, setShowCaseStudy] = useState(false);
@@ -38,8 +45,30 @@ function App() {
     };
   }, [showCaseStudy]);
 
+  // Synchronize browser history and direct section links
+  useEffect(() => {
+    const syncNavigation = () => {
+      setActiveTab(getTabFromHash());
+      setShowCaseStudy(false);
+    };
+
+    window.addEventListener('popstate', syncNavigation);
+    window.addEventListener('hashchange', syncNavigation);
+
+    return () => {
+      window.removeEventListener('popstate', syncNavigation);
+      window.removeEventListener('hashchange', syncNavigation);
+    };
+  }, []);
+
   // Handle tab navigation
   const handleTabChange = (tab: Tab) => {
+    const hash = `#${tab.toLowerCase()}`;
+
+    if (window.location.hash !== hash) {
+      window.history.pushState(null, '', hash);
+    }
+
     setActiveTab(tab);
     setShowCaseStudy(false);
   };
