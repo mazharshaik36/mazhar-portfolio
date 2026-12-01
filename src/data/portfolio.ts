@@ -324,7 +324,7 @@ export const projects = [
       'Backend engineering and technical leadership for an online learning and course commerce platform, covering microservices, order management, payment integrations and AWS services.',
     stack: ['Node.js', 'Express.js', 'AWS SQS', 'Kong', 'Razorpay', 'HDFC'],
     icon: Layers3,
-    color: 'violet',
+    color: 'blue',
   },
   {
     id: 'emerson',
@@ -335,7 +335,7 @@ export const projects = [
       'Enterprise backend engineering for Windows and iOS applications, integrating secure REST APIs, Oracle enterprise platforms, NGINX and API performance validation.',
     stack: ['Node.js', 'Express.js', 'Oracle Mobile Hub', 'Oracle Integration Cloud', 'NGINX', 'JMeter'],
     icon: Workflow,
-    color: 'orange',
+    color: 'blue',
   },
 ];
 
