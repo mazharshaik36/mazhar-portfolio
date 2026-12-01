@@ -20,7 +20,7 @@ type TabContentProps = {
 
   selectedProject: number;
   onSelectProject: (index: number) => void;
-  onOpenCaseStudy: () => void;
+  onOpenCaseStudy: (projectIndex: number) => void;
 
   selectedJob: number;
   onSelectJob: (index: number) => void;
@@ -42,6 +42,11 @@ function TabContent({
 }: TabContentProps) {
   const ProjectIcon = activeProject.icon;
 
+  const relatedProjectIndex = activeJob.caseStudyId
+    ? projects.findIndex((project) => project.id === activeJob.caseStudyId)
+    : -1;
+
+  const relatedProject = relatedProjectIndex >= 0 ? projects[relatedProjectIndex] : undefined;
   return (
     <div className="panel-content">
       <AnimatePresence mode="wait" initial={false}>
@@ -288,7 +293,10 @@ function TabContent({
                   ))}
                 </div>
 
-                <button className="text-action case-study-trigger" onClick={onOpenCaseStudy}>
+                <button
+                  className="text-action case-study-trigger"
+                  onClick={() => onOpenCaseStudy(selectedProject)}
+                >
                   Explore case study <ArrowUpRight size={16} />
                 </button>
               </div>
@@ -388,7 +396,7 @@ function TabContent({
         {activeTab === 'Experience' && (
           <motion.div
             key="experience"
-            className="tab-view"
+            className="tab-view experience-view"
             initial={{ opacity: 0, y: 9 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -7 }}
@@ -399,64 +407,153 @@ function TabContent({
                 <span className="section-kicker">02 / CAREER JOURNEY</span>
 
                 <h2>
-                  Experience that
+                  Engineering experience
                   <br />
-                  <span>keeps compounding.</span>
+                  <span>across industries.</span>
                 </h2>
               </div>
 
-              <BriefcaseBusiness className="intro-spark" size={27} />
+              <BriefcaseBusiness className="intro-spark" size={27} aria-hidden="true" />
             </div>
 
             <p className="panel-lead">
-              A progression through backend engineering, enterprise integrations, application
-              support and test automation.
+              A career spanning backend engineering, distributed systems, enterprise integrations
+              and technical leadership, built on a foundation of technical support and automation.
             </p>
 
             <div className="experience-explorer">
-              <div className="experience-list">
+              {/* Desktop company selector */}
+              <div
+                className="experience-list"
+                role="group"
+                aria-label="Select professional experience"
+              >
                 {experience.map((job, index) => (
                   <button
                     key={job.company}
                     type="button"
                     className={`experience-select ${selectedJob === index ? 'selected' : ''}`}
-                    onMouseDown={(event) => event.preventDefault()}
+                    aria-pressed={selectedJob === index}
+                    aria-controls="experience-detail"
                     onClick={() => onSelectJob(index)}
                   >
-                    <span className="experience-number">0{index + 1}</span>
+                    <span className="experience-number" aria-hidden="true">
+                      {String(index + 1).padStart(2, '0')}
+                    </span>
 
-                    <span>
+                    <span className="experience-company">
                       {job.company}
                       <small>{job.period}</small>
                     </span>
 
-                    <ArrowUpRight size={14} />
+                    <ArrowUpRight size={14} aria-hidden="true" />
                   </button>
                 ))}
               </div>
 
-              <article className="experience-detail">
-                <span className="card-kicker">{activeJob.period}</span>
+              {/* Mobile company selector */}
+              <div className="experience-mobile-selector">
+                <div className="experience-selector-head">
+                  <label htmlFor="experience-company-select">Select company</label>
 
-                <h3>{activeJob.role}</h3>
-
-                <h4>{activeJob.company}</h4>
-
-                <div className="experience-project">{activeJob.project}</div>
-
-                <p>{activeJob.description}</p>
-
-                <ul>
-                  {activeJob.points.map((point) => (
-                    <li key={point}>{point}</li>
-                  ))}
-                </ul>
-
-                <div className="project-stack">
-                  {activeJob.tags.map((tag) => (
-                    <span key={tag}>{tag}</span>
-                  ))}
+                  <span className="experience-selection-count" aria-hidden="true">
+                    {String(selectedJob + 1).padStart(2, '0')}
+                    {' / '}
+                    {String(experience.length).padStart(2, '0')}
+                  </span>
                 </div>
+
+                <select
+                  id="experience-company-select"
+                  className="experience-dropdown"
+                  value={selectedJob}
+                  aria-controls="experience-detail"
+                  onChange={(event) => onSelectJob(Number(event.target.value))}
+                >
+                  {experience.map((job, index) => (
+                    <option key={job.company} value={index}>
+                      {job.company}
+                    </option>
+                  ))}
+                </select>
+
+                <div className="experience-selection-meta">
+                  <span>{activeJob.role}</span>
+                  <span>{activeJob.period}</span>
+                </div>
+              </div>
+
+              {/* Professional experience detail */}
+              <article
+                id="experience-detail"
+                className="experience-detail"
+                aria-labelledby="experience-role"
+              >
+                <header className="experience-detail-header">
+                  <span className="card-kicker">{activeJob.period}</span>
+
+                  <h3 id="experience-role">{activeJob.role}</h3>
+
+                  <p className="experience-employer">{activeJob.company}</p>
+                </header>
+
+                <div className="experience-context">
+                  <h4 className="experience-project">{activeJob.project}</h4>
+
+                  <p className="experience-description">{activeJob.description}</p>
+                </div>
+
+                {/* Structured professional contributions */}
+                <section
+                  className="experience-contributions"
+                  aria-labelledby="experience-contributions-heading"
+                >
+                  <h4 id="experience-contributions-heading" className="experience-section-label">
+                    Key contributions
+                  </h4>
+
+                  <ul className="experience-contribution-list">
+                    {activeJob.contributions.map((contribution) => (
+                      <li key={contribution.title} className="experience-contribution">
+                        <h5>{contribution.title}</h5>
+
+                        <p>{contribution.description}</p>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+
+                {/* Technology ecosystem */}
+                <section
+                  className="experience-technologies"
+                  aria-labelledby="experience-technologies-heading"
+                >
+                  <h4 id="experience-technologies-heading" className="experience-section-label">
+                    Technology ecosystem
+                  </h4>
+
+                  <div className="experience-stack">
+                    {activeJob.tags.map((tag) => (
+                      <span key={tag}>{tag}</span>
+                    ))}
+                  </div>
+                </section>
+
+                {/* Related professional case study */}
+                {relatedProject && (
+                  <div className="experience-case-study">
+                    <span className="experience-section-label">Related case study</span>
+
+                    <button
+                      type="button"
+                      className="text-action experience-case-study-trigger"
+                      onClick={() => onOpenCaseStudy(relatedProjectIndex)}
+                    >
+                      Explore {relatedProject.name} case study
+                      <ArrowUpRight size={16} aria-hidden="true" />
+                    </button>
+                  </div>
+                )}
               </article>
             </div>
           </motion.div>

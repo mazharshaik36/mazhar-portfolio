@@ -38,18 +38,25 @@ function App() {
     };
   }, [showCaseStudy]);
 
-  // Shared event handlers
+  // Handle tab navigation
   const handleTabChange = (tab: Tab) => {
     setActiveTab(tab);
     setShowCaseStudy(false);
   };
 
+  // Handle project selection
   const handleSelectProject = (index: number) => {
     setSelectedProject(index);
     setActiveCaseStudySection(0);
   };
 
-  const handleOpenCaseStudy = () => {
+  // Open a case study from Projects or Experience
+  const handleOpenCaseStudy = (projectIndex: number = selectedProject) => {
+    if (!Number.isInteger(projectIndex) || projectIndex < 0 || projectIndex >= projects.length) {
+      return;
+    }
+
+    setSelectedProject(projectIndex);
     setActiveCaseStudySection(0);
     setShowCaseStudy(true);
   };

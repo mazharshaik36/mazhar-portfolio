@@ -235,41 +235,6 @@
   font-size: 9px;
 }
 
-/* Experience */
-.experience-select {
-  font-size: 12px;
-}
-
-.experience-select small {
-  font-size: 10px;
-}
-
-.experience-detail h3 {
-  font-size: 21px;
-}
-
-.experience-detail h4 {
-  font-size: 14px;
-}
-
-.experience-project {
-  font-size: 12px;
-}
-
-.experience-detail > p {
-  font-size: 12px;
-  line-height: 1.8;
-}
-
-.experience-detail ul {
-  font-size: 12px;
-  line-height: 1.8;
-}
-
-.experience-detail .project-stack span {
-  font-size: 10px;
-}
-
 /* Footer */
 .content-footer {
   font-size: 9px;
@@ -339,15 +304,6 @@
 
   .project-detail > p {
     font-size: 12px;
-  }
-
-  .experience-select {
-    font-size: 11px;
-  }
-
-  .experience-detail ul,
-  .experience-detail > p {
-    font-size: 11px;
   }
 
   .content-footer {

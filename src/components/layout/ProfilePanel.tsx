@@ -30,9 +30,9 @@ function ProfilePanel() {
           </span>
 
           <span className="hero-description-static">
-            with <strong>9 years of experience</strong> engineering scalable APIs, distributed
-            systems and reliable digital platforms across banking, eCommerce and enterprise
-            environments.
+            with approximately <strong>9 years of professional experience</strong>, specializing in
+            backend engineering, distributed systems, scalable APIs and technical leadership across
+            banking, eCommerce and enterprise environments.
           </span>
         </p>
 
@@ -49,9 +49,7 @@ function ProfilePanel() {
 
       <div className="profile-stats">
         <div>
-          <strong>
-            09<span>+</span>
-          </strong>
+          <strong>09</strong>
           <small>YEARS EXPERIENCE</small>
         </div>
 
