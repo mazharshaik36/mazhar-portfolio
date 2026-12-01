@@ -295,44 +295,119 @@
   max-width: 600px;
 }
 
+/* ========================================
+   TECHNICAL EXPERTISE
+======================================== */
+
 .expertise-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  align-items: stretch;
+  gap: 14px;
 }
+
 .expertise-card {
-  min-height: 133px;
-  padding: 15px 16px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 18px 20px;
   border: 1px solid var(--line);
-  border-radius: 7px;
-  background: rgba(255, 255, 255, 0.015);
+  border-radius: 8px;
+  background: var(--surface);
   transition:
     border-color 0.15s,
     transform 0.15s;
 }
+
+/* Card header */
+
 .expertise-card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
 }
+
 .expertise-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
   color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
+
+.expertise-icon svg {
+  display: block;
+}
+
 .card-number {
   color: var(--faint);
-  font-size: 8px;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
 }
-.expertise-card h3 {
-  font-size: 11px;
-  margin: 10px 0;
+
+/* Category heading */
+
+.expertise-view .expertise-card h3 {
+  margin: 14px 0 6px;
+  color: var(--accent);
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.45;
+  letter-spacing: -0.025em;
 }
-.skill-pills,
+
+/* Capability description */
+
+.expertise-description {
+  margin: 0 0 15px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+/* Technical skill badges */
+
+.expertise-view .skill-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: auto;
+}
+
+.expertise-view .skill-pills span {
+  max-width: 100%;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+/* ========================================
+   PROJECT & EXPERIENCE TECHNOLOGY TAGS
+======================================== */
+
 .project-stack {
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
 }
-.skill-pills span,
+
 .project-stack span {
   padding: 5px 7px;
   border: 1px solid var(--line);

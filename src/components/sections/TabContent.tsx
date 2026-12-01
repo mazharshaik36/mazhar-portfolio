@@ -156,7 +156,7 @@ function TabContent({
         {activeTab === 'Expertise' && (
           <motion.div
             key="expertise"
-            className="tab-view"
+            className="tab-view expertise-view"
             initial={{ opacity: 0, y: 9 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -7 }}
@@ -167,18 +167,18 @@ function TabContent({
                 <span className="section-kicker">03 / TECHNICAL CAPABILITIES</span>
 
                 <h2>
-                  A toolkit for
+                  Engineering capabilities
                   <br />
-                  <span>real-world systems.</span>
+                  <span>for scalable systems.</span>
                 </h2>
               </div>
 
-              <Terminal className="intro-spark" size={27} />
+              <Terminal className="intro-spark" size={27} aria-hidden="true" />
             </div>
 
             <p className="panel-lead">
-              Technologies and engineering practices used to build, integrate, secure and test
-              backend platforms.
+              Technical expertise spanning backend architecture, distributed systems, cloud
+              infrastructure, data engineering and secure, reliable software delivery.
             </p>
 
             <div className="expertise-grid">
@@ -189,13 +189,17 @@ function TabContent({
                   <article className="expertise-card" key={group.title}>
                     <div className="expertise-card-head">
                       <span className="expertise-icon">
-                        <Icon size={18} />
+                        <Icon size={18} aria-hidden="true" />
                       </span>
 
-                      <span className="card-number">0{index + 1}</span>
+                      <span className="card-number" aria-hidden="true">
+                        {String(index + 1).padStart(2, '0')}
+                      </span>
                     </div>
 
                     <h3>{group.title}</h3>
+
+                    <p className="expertise-description">{group.description}</p>
 
                     <div className="skill-pills">
                       {group.skills.map((skill) => (

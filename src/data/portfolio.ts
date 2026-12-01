@@ -1,4 +1,14 @@
-import { Database, Layers3, Workflow, Terminal, Cloud, ShieldCheck, Cpu } from 'lucide-react';
+import {
+  Database,
+  Layers3,
+  Workflow,
+  Terminal,
+  Cloud,
+  ShieldCheck,
+  Cpu,
+  FlaskConical,
+  Users,
+} from 'lucide-react';
 
 export const experience = [
   {
@@ -262,40 +272,68 @@ export const skillGroups = [
   {
     title: 'Backend engineering',
     icon: Terminal,
-    skills: ['Node.js', 'NestJS', 'Express.js', 'JavaScript', 'TypeScript', 'REST API Design'],
+    description: 'Building scalable APIs and production-ready backend services.',
+    skills: ['Node.js', 'NestJS', 'Express.js', 'TypeScript', 'JavaScript', 'REST API Design'],
   },
   {
     title: 'Architecture & integration',
     icon: Layers3,
-    skills: ['Microservices', 'Distributed Systems', 'Event-driven Architecture', 'Apache Kafka'],
+    description: 'Designing distributed services and event-driven integrations.',
+    skills: [
+      'System Design',
+      'Microservices',
+      'Distributed Systems',
+      'Event-driven Architecture',
+      'Apache Kafka',
+    ],
   },
   {
     title: 'Data & caching',
     icon: Database,
-    skills: ['MongoDB', 'PostgreSQL', 'MySQL', 'Oracle', 'Redis'],
+    description: 'Data modeling, query optimization and caching strategies.',
+    skills: [
+      'MongoDB',
+      'PostgreSQL',
+      'MySQL',
+      'Oracle',
+      'Redis',
+      'Data Modeling',
+      'Query Optimization',
+    ],
   },
   {
     title: 'Cloud & infrastructure',
     icon: Cloud,
+    description: 'Cloud services, containerization and backend infrastructure.',
     skills: ['AWS', 'EC2', 'S3', 'SNS', 'SES', 'Lambda', 'API Gateway', 'Docker', 'NGINX', 'Kong'],
   },
   {
-    title: 'Security & quality',
+    title: 'Security & API engineering',
     icon: ShieldCheck,
+    description: 'Secure authentication, authorization and API access.',
+    skills: ['JWT', 'OAuth', 'Authentication', 'Authorization'],
+  },
+  {
+    title: 'Testing & reliability',
+    icon: FlaskConical,
+    description: 'Automated testing and performance validation.',
+    skills: ['Jest', 'Mocha', 'Playwright', 'JMeter', 'Automated Testing'],
+  },
+  {
+    title: 'Technical leadership',
+    icon: Users,
+    description: 'Technical ownership, team collaboration and engineering delivery.',
     skills: [
-      'JWT',
-      'OAuth',
-      'Authentication',
-      'Authorization',
-      'Jest',
-      'Mocha',
-      'Playwright',
-      'JMeter',
+      'Technical Ownership',
+      'Team Leadership',
+      'Cross-functional Collaboration',
+      'Engineering Delivery',
     ],
   },
   {
     title: 'AI-assisted engineering',
     icon: Cpu,
+    description: 'AI-enabled development workflows and LLM integration.',
     skills: ['GitHub Copilot Agent', 'Claude', 'Google Gemini', 'LLM Integration'],
   },
 ];

@@ -72,9 +72,6 @@
   .overview-card {
     min-height: 170px;
   }
-  .expertise-card {
-    min-height: 145px;
-  }
 }
 
 @media (max-width: 370px) {
@@ -201,20 +198,6 @@
 
 .text-action {
   font-size: 12px;
-}
-
-/* Expertise */
-.expertise-card h3 {
-  font-size: 14px;
-}
-
-.skill-pills span {
-  font-size: 10px;
-  padding: 6px 8px;
-}
-
-.card-number {
-  font-size: 10px;
 }
 
 /* Projects */
@@ -344,14 +327,6 @@
 
   .tab-button {
     font-size: 11px;
-  }
-
-  .expertise-card h3 {
-    font-size: 14px;
-  }
-
-  .skill-pills span {
-    font-size: 10px;
   }
 
   .project-select-name {

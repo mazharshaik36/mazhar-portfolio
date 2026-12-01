@@ -306,29 +306,6 @@
     gap: 12px;
   }
 
-  /* Expertise */
-  .expertise-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 9px;
-  }
-
-  .expertise-card {
-    min-width: 0;
-    min-height: 0;
-    padding: 13px;
-  }
-
-  .expertise-card h3 {
-    font-size: 12px;
-    line-height: 1.5;
-  }
-
-  .skill-pills span {
-    font-size: 8px;
-    padding: 5px 6px;
-    overflow-wrap: anywhere;
-  }
-
   /* Projects */
   .project-explorer,
   .experience-explorer {
@@ -509,11 +486,9 @@
     padding-right: 12px;
   }
 
-  .overview-grid,
-  .expertise-grid {
+  .overview-grid {
     grid-template-columns: 1fr;
   }
-
   .overview-card,
   .featured-card {
     padding: 14px;
@@ -579,3 +554,194 @@ a:focus-visible {
   }
 }
 
+/* =========================================
+   TECHNICAL EXPERTISE — RESPONSIVE LAYOUT
+   ========================================= */
+
+.expertise-view {
+  min-width: 0;
+}
+
+.expertise-view .section-intro > div {
+  min-width: 0;
+}
+
+.expertise-view .section-intro h2 {
+  overflow-wrap: anywhere;
+}
+
+/* Compact desktop and landscape tablets */
+
+@media (min-width: 821px) and (max-width: 1100px) {
+  .expertise-view .section-intro h2 {
+    font-size: clamp(30px, 3.4vw, 38px);
+  }
+
+  .expertise-view .expertise-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .expertise-view .expertise-card {
+    min-height: 0;
+    padding: 16px;
+  }
+
+  .expertise-view .expertise-card h3 {
+    font-size: 15px;
+    line-height: 1.45;
+  }
+
+  .expertise-view .expertise-description {
+    font-size: 12px;
+    line-height: 1.7;
+  }
+
+  .expertise-view .skill-pills span {
+    font-size: 11px;
+    padding: 5px 7px;
+  }
+}
+
+/* Tablets and larger mobile screens */
+
+@media (min-width: 561px) and (max-width: 820px) {
+  .expertise-view .expertise-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .expertise-view .expertise-card {
+    min-height: 0;
+    padding: 18px;
+  }
+
+  .expertise-view .expertise-card h3 {
+    font-size: 16px;
+  }
+
+  .expertise-view .expertise-description {
+    font-size: 13px;
+  }
+
+  .expertise-view .skill-pills span {
+    font-size: 12px;
+    padding: 6px 8px;
+  }
+}
+
+/* General mobile refinements */
+
+@media (max-width: 560px) {
+  .expertise-view .section-intro {
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .expertise-view .section-intro h2 {
+    font-size: clamp(28px, 7vw, 36px);
+    line-height: 1.15;
+    letter-spacing: -0.055em;
+  }
+
+  .expertise-view .intro-spark {
+    margin-top: 3px;
+  }
+
+  .expertise-view .panel-lead {
+    margin: 16px 0 22px;
+    font-size: 13px;
+    line-height: 1.8;
+  }
+
+  .expertise-view .expertise-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .expertise-view .expertise-card {
+    min-width: 0;
+    min-height: 0;
+    padding: 14px;
+  }
+
+  .expertise-view .expertise-card h3 {
+    margin: 12px 0 6px;
+    font-size: 14px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  .expertise-view .expertise-description {
+    margin-bottom: 13px;
+    font-size: 12px;
+    line-height: 1.7;
+  }
+
+  .expertise-view .expertise-icon {
+    width: 32px;
+    height: 32px;
+  }
+
+  .expertise-view .skill-pills {
+    gap: 5px;
+  }
+
+  .expertise-view .skill-pills span {
+    max-width: 100%;
+    font-size: 11px;
+    padding: 5px 7px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Smaller phones — prioritize readability */
+
+@media (max-width: 420px) {
+  .expertise-view .expertise-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .expertise-view .expertise-card {
+    padding: 17px 16px;
+  }
+
+  .expertise-view .expertise-card h3 {
+    font-size: 16px;
+    line-height: 1.45;
+  }
+
+  .expertise-view .expertise-description {
+    margin-bottom: 15px;
+    font-size: 13px;
+    line-height: 1.7;
+  }
+
+  .expertise-view .expertise-icon {
+    width: 34px;
+    height: 34px;
+  }
+
+  .expertise-view .skill-pills {
+    gap: 6px;
+  }
+
+  .expertise-view .skill-pills span {
+    font-size: 12px;
+    padding: 6px 8px;
+  }
+}
+
+/* Very narrow phones */
+
+@media (max-width: 370px) {
+  .expertise-view .section-intro h2 {
+    font-size: clamp(26px, 7.5vw, 28px);
+  }
+
+  .expertise-view .expertise-card {
+    padding: 15px;
+  }
+}
