@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import DetailModal from '../modals/DetailModal';
 import {
   ArrowUpRight,
   Award,
@@ -40,6 +42,8 @@ function TabContent({
   activeProject,
   activeJob,
 }: TabContentProps) {
+  const [experienceOpen, setExperienceOpen] = useState(false);
+  const [expertiseIndex, setExpertiseIndex] = useState<number | null>(null);
   const ProjectIcon = activeProject.icon;
 
   const relatedProjectIndex = activeJob.caseStudyId
@@ -53,7 +57,7 @@ function TabContent({
         {activeTab === 'Overview' && (
           <motion.div
             key="overview"
-            className="tab-view"
+            className="tab-view overview-view"
             initial={{ opacity: 0, y: 9 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -7 }}
@@ -206,7 +210,21 @@ function TabContent({
 
                     <p className="expertise-description">{group.description}</p>
 
-                    <div className="skill-pills">
+                      <button
+                        type="button"
+                        className="expertise-preview"
+                        aria-haspopup="dialog"
+                        aria-label={`View all ${group.skills.length} skills in ${group.title}`}
+                        onClick={() => setExpertiseIndex(index)}
+                      >
+                        <span>{group.skills.slice(0, 2).join(' · ')}</span>
+                        <span className="expertise-preview-count">
+                          +{group.skills.length - 2}
+                          <ArrowUpRight size={13} aria-hidden="true" />
+                        </span>
+                      </button>
+
+                    <div className="skill-pills desktop-expanded">
                       {group.skills.map((skill) => (
                         <span key={skill}>{skill}</span>
                       ))}
@@ -221,7 +239,7 @@ function TabContent({
         {activeTab === 'Projects' && (
           <motion.div
             key="projects"
-            className="tab-view"
+            className="tab-view projects-view"
             initial={{ opacity: 0, y: 9 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -7 }}
@@ -311,7 +329,7 @@ function TabContent({
         {activeTab === 'Education' && (
           <motion.div
             key="education"
-            className="tab-view"
+            className="tab-view education-view"
             initial={{ opacity: 0, y: 9 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -7 }}
@@ -503,9 +521,45 @@ function TabContent({
                   <p className="experience-description">{activeJob.description}</p>
                 </div>
 
+                <div className="desktop-experience-summary">
+                  <h4 className="experience-section-label">Key highlights</h4>
+                  <ul className="summary-highlights">
+                    {(selectedJob === 1
+                      ? [activeJob.contributions[0], activeJob.contributions[2], activeJob.contributions[3]]
+                      : selectedJob === 0
+                        ? [activeJob.contributions[0], activeJob.contributions[2], activeJob.contributions[6]]
+                        : selectedJob === 2
+                          ? [activeJob.contributions[0], activeJob.contributions[1], activeJob.contributions[6]]
+                          : activeJob.contributions.slice(0, 3)
+                    ).map((item) => (
+                      <li key={item.title}>{item.title}</li>
+                    ))}
+                  </ul>
+
+                  <h4 className="experience-section-label">Core technologies</h4>
+                  <div className="experience-stack">
+                    {activeJob.tags.slice(0, 4).map((tag) => (
+                      <span key={tag}>{tag}</span>
+                    ))}
+                    {activeJob.tags.length > 4 && (
+                      <span>+{activeJob.tags.length - 4} more</span>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    className="text-action detail-trigger"
+                    aria-haspopup="dialog"
+                    onClick={() => setExperienceOpen(true)}
+                  >
+                    View detailed experience
+                    <ArrowUpRight size={15} aria-hidden="true" />
+                  </button>
+                </div>
+
                 {/* Structured professional contributions */}
                 <section
-                  className="experience-contributions"
+                  className="experience-contributions desktop-expanded"
                   aria-labelledby="experience-contributions-heading"
                 >
                   <h4 id="experience-contributions-heading" className="experience-section-label">
@@ -525,7 +579,7 @@ function TabContent({
 
                 {/* Technology ecosystem */}
                 <section
-                  className="experience-technologies"
+                  className="experience-technologies desktop-expanded"
                   aria-labelledby="experience-technologies-heading"
                 >
                   <h4 id="experience-technologies-heading" className="experience-section-label">
@@ -559,6 +613,50 @@ function TabContent({
           </motion.div>
         )}
       </AnimatePresence>
+
+      {experienceOpen && (
+        <DetailModal
+          title={activeJob.role}
+          subtitle={`${activeJob.company} · ${activeJob.period}`}
+          onClose={() => setExperienceOpen(false)}
+        >
+          <h3>{activeJob.project}</h3>
+          <p>{activeJob.description}</p>
+
+          <h3 className="detail-section-title">Key contributions</h3>
+          <div className="detail-contributions">
+            {activeJob.contributions.map((item) => (
+              <article key={item.title}>
+                <h4>{item.title}</h4>
+                <p>{item.description}</p>
+              </article>
+            ))}
+          </div>
+
+          <h3 className="detail-section-title">Technology ecosystem</h3>
+          <div className="experience-stack">
+            {activeJob.tags.map((tag) => (
+              <span key={tag}>{tag}</span>
+            ))}
+          </div>
+        </DetailModal>
+      )}
+
+      {expertiseIndex !== null && (
+        <DetailModal
+          title={skillGroups[expertiseIndex].title}
+          subtitle={`${skillGroups[expertiseIndex].skills.length} technical skills`}
+          onClose={() => setExpertiseIndex(null)}
+        >
+          <p>{skillGroups[expertiseIndex].description}</p>
+          <div className="detail-section-title">Technical capabilities</div>
+          <div className="experience-stack">
+            {skillGroups[expertiseIndex].skills.map((skill) => (
+              <span key={skill}>{skill}</span>
+            ))}
+          </div>
+        </DetailModal>
+      )}
     </div>
   );
 }
