@@ -6,7 +6,7 @@ function ProfilePanel() {
       <div className="profile-topline">
         <span className="eyebrow">
           <span className="status-dot" aria-hidden="true" />
-          AVAILABLE FOR OPPORTUNITIES
+          AVAILABLE TO JOIN IMMEDIATELY
         </span>
 
         <span className="profile-index">PROFILE / 01</span>
