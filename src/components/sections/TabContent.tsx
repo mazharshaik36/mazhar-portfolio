@@ -14,7 +14,7 @@ import {
   Workflow,
 } from 'lucide-react';
 
-import { experience, projects, skillGroups, type Tab } from '../../data/portfolio';
+import { experience, projects, projectCapabilities, skillGroups, type Tab } from '../../data/portfolio';
 
 type TabContentProps = {
   activeTab: Tab;
@@ -45,6 +45,10 @@ function TabContent({
   const [experienceOpen, setExperienceOpen] = useState(false);
   const [expertiseIndex, setExpertiseIndex] = useState<number | null>(null);
   const ProjectIcon = activeProject.icon;
+  const projectExperience = experience.find(
+    (job) => job.caseStudyId === activeProject.id
+  );
+  const projectCapability = projectCapabilities[activeProject.id];
 
   const relatedProjectIndex = activeJob.caseStudyId
     ? projects.findIndex((project) => project.id === activeJob.caseStudyId)
@@ -250,9 +254,9 @@ function TabContent({
                 <span className="section-kicker">04 / SELECTED WORK</span>
 
                 <h2>
-                  Engineering across
+                  Backend engineering
                   <br />
-                  <span>different domains.</span>
+                  <span>in practice.</span>
                 </h2>
               </div>
 
@@ -260,18 +264,23 @@ function TabContent({
             </div>
 
             <p className="panel-lead">
-              Selected platforms from my professional experience. Project details are presented at a
-              high level.
+              Selected professional projects demonstrating backend architecture, distributed
+              systems, enterprise integration and technical leadership.
             </p>
 
             <div className="project-explorer">
-              <div className="project-selector">
+              <div
+                className="project-selector"
+                role="group"
+                aria-label="Select professional project"
+              >
                 {projects.map((project, index) => (
                   <button
                     key={project.name}
                     type="button"
                     className={`project-select ${selectedProject === index ? 'selected' : ''}`}
-                    onMouseDown={(event) => event.preventDefault()}
+                    aria-pressed={selectedProject === index}
+                    aria-controls="selected-project-detail"
                     onClick={() => onSelectProject(index)}
                   >
                     <span className="project-select-number">0{index + 1}</span>
@@ -286,7 +295,11 @@ function TabContent({
                 ))}
               </div>
 
-              <div className={`project-detail ${activeProject.color}`}>
+              <article
+                id="selected-project-detail"
+                className={`project-detail ${activeProject.color}`}
+                aria-labelledby="selected-project-title"
+              >
                 <div className="project-detail-top">
                   <span className="card-kicker">{activeProject.client}</span>
 
@@ -301,9 +314,25 @@ function TabContent({
 
                 <span className="project-category">{activeProject.category}</span>
 
-                <h3>{activeProject.name}</h3>
+                <h3 id="selected-project-title">{activeProject.name}</h3>
+
+                {projectExperience && (
+                  <div className="project-role-context">
+                    <strong>{projectExperience.role}</strong>
+                    <span>{projectExperience.company}</span>
+                  </div>
+                )}
 
                 <p>{activeProject.description}</p>
+
+                <div className="project-engineering-highlights">
+                  <h4 className="card-kicker">ENGINEERING HIGHLIGHTS</h4>
+                  <ul>
+                    {projectCapability.highlights.map((highlight) => (
+                      <li key={highlight}>{highlight}</li>
+                    ))}
+                  </ul>
+                </div>
 
                 <div className="project-stack">
                   {activeProject.stack.map((item) => (
@@ -313,11 +342,13 @@ function TabContent({
 
                 <button
                   className="text-action case-study-trigger"
+                  type="button"
+                  aria-haspopup="dialog"
                   onClick={() => onOpenCaseStudy(selectedProject)}
                 >
-                  Explore case study <ArrowUpRight size={16} />
+                  Explore case study <ArrowUpRight size={16} aria-hidden="true" />
                 </button>
-              </div>
+              </article>
             </div>
 
             <div className="project-disclaimer">
@@ -601,6 +632,7 @@ function TabContent({
                     <button
                       type="button"
                       className="text-action experience-case-study-trigger"
+                      aria-haspopup="dialog"
                       onClick={() => onOpenCaseStudy(relatedProjectIndex)}
                     >
                       Explore {relatedProject.name} case study

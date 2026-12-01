@@ -1,7 +1,6 @@
 
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowUpRight,
   BriefcaseBusiness,
@@ -11,7 +10,7 @@ import {
   X,
 } from 'lucide-react';
 
-import { caseStudies, projects } from '../../data/portfolio';
+import { caseStudies, projects, experience, projectCapabilities } from '../../data/portfolio';
 
 type CaseStudyModalProps = {
   showCaseStudy: boolean;
@@ -30,56 +29,65 @@ function CaseStudyModal({
   activeCaseStudySection,
   onSelectSection,
 }: CaseStudyModalProps) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const caseStudyCloseRef = useRef<HTMLButtonElement>(null);
+  const detailRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (!showCaseStudy) return;
 
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose();
-      }
-    };
+    const dialog = dialogRef.current;
+    if (!dialog) return;
 
-    document.addEventListener('keydown', handleEscape);
+    const previousFocus = document.activeElement as HTMLElement | null;
+
+    dialog.showModal();
+    caseStudyCloseRef.current?.focus();
 
     return () => {
-      document.removeEventListener('keydown', handleEscape);
+      dialog.close();
+      previousFocus?.focus({ preventScroll: true });
     };
-  }, [showCaseStudy, onClose]);
+  }, [showCaseStudy]);
 
   useEffect(() => {
-    if (showCaseStudy) {
-      caseStudyCloseRef.current?.focus();
-    }
-  }, [showCaseStudy]);
+    detailRef.current?.scrollTo({ top: 0 });
+  }, [selectedProject, activeCaseStudySection, showCaseStudy]);
 
   const activeCaseStudy = caseStudies[selectedProject];
   const activeProject = projects[selectedProject];
-  const activeSection = activeCaseStudy.sections[activeCaseStudySection];
+  const sections = [
+    ...activeCaseStudy.sections,
+    {
+      title: 'Technologies',
+      subtitle: 'PROJECT TECHNOLOGY ECOSYSTEM',
+      points: [],
+    },
+  ];
+  const activeSection = sections[activeCaseStudySection] ?? sections[0];
+  const isTechnologySection =
+    activeCaseStudySection === sections.length - 1;
+  const activeExperience = experience.find(
+    (job) => job.caseStudyId === activeProject.id
+  );
+  const capability = projectCapabilities[activeProject.id];
+
+  if (!showCaseStudy) return null;
 
   return createPortal(
-    <AnimatePresence>
-      {showCaseStudy && (
-        <motion.div
-          key="case-study-overlay"
-          className="case-study-overlay"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          onClick={onClose}
-        >
-          <motion.section
-            className="case-study-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="case-study-title"
-            initial={{ opacity: 0, scale: 0.98, y: 12 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.98, y: 10 }}
-            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-            onClick={(event) => event.stopPropagation()}
-          >
+    <dialog
+      ref={dialogRef}
+      className="case-study-modal case-study-native"
+      aria-labelledby="case-study-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div className="case-study-native-inner">
             <header className="case-study-header">
               <div className="case-study-brand">
                 <span className="case-study-brand-icon">
@@ -116,7 +124,7 @@ function CaseStudyModal({
                 onClick={onClose}
                 aria-label="Close case study"
               >
-                <X size={21} />
+                <X size={21} aria-hidden="true" />
               </button>
             </header>
 
@@ -126,28 +134,32 @@ function CaseStudyModal({
                   {activeCaseStudy.client}
                 </span>
 
-                <h1 id="case-study-title">
+                <h2 id="case-study-title">
                   {activeCaseStudy.project}
                   <span>.</span>
-                </h1>
+                </h2>
 
                 <p>{activeCaseStudy.intro}</p>
 
                 <div className="case-study-meta">
                   <span>
                     <BriefcaseBusiness size={14} />
-                    {activeCaseStudy.employer}
+                    {activeExperience?.company ?? activeCaseStudy.employer}
                   </span>
 
                   <span>
                     <Code2 size={14} />
-                    Backend Engineering
+                    {activeExperience?.role ?? 'Backend Engineering'}
+                  </span>
+
+                  <span className="case-study-focus">
+                    {capability.focus}
                   </span>
                 </div>
               </div>
 
               <div className="case-study-tech-panel">
-                <span className="card-kicker">TECHNOLOGY ECOSYSTEM</span>
+                <span className="card-kicker">CORE TECHNOLOGIES</span>
                 <div className="case-study-tech-grid">
                   {activeProject.stack.map((item) => (
                     <span className="case-study-tech-item" key={item}>
@@ -155,6 +167,14 @@ function CaseStudyModal({
                     </span>
                   ))}
                 </div>
+                <button
+                  type="button"
+                  className="text-action case-study-tech-link"
+                  onClick={() => onSelectSection(activeCaseStudy.sections.length)}
+                >
+                  Full technology ecosystem
+                  <ArrowUpRight size={14} aria-hidden="true" />
+                </button>
               </div>
             </div>
 
@@ -163,7 +183,7 @@ function CaseStudyModal({
                 <span className="card-kicker">EXPLORE PROJECT</span>
 
                 <div className="case-study-navigation">
-                  {activeCaseStudy.sections.map((section, index) => (
+                  {sections.map((section, index) => (
                     <button
                       key={section.title}
                       type="button"
@@ -197,11 +217,13 @@ function CaseStudyModal({
                 </div>
               </aside>
 
-              <main className="case-study-detail">
+              <section ref={detailRef} className="case-study-detail" aria-label="Case study section">
                 <div className="case-study-detail-inner">
                   <div className="case-study-detail-top">
                     <span className="section-kicker">
-                      SECTION 0{activeCaseStudySection + 1} / 04
+                      SECTION {String(activeCaseStudySection + 1).padStart(2, '0')}
+                      {' / '}
+                      {String(sections.length).padStart(2, '0')}
                     </span>
 
                     <span className="case-study-detail-company">
@@ -209,15 +231,42 @@ function CaseStudyModal({
                     </span>
                   </div>
 
-                  <h2>
+                  <h3 className="case-study-section-heading">
                     {activeSection.title}
                     <span>.</span>
-                  </h2>
+                  </h3>
 
                   <p className="case-study-detail-subtitle">
                     {activeSection.subtitle}
                   </p>
 
+                  {activeCaseStudySection === 0 && (
+                    <figure className="case-study-architecture">
+                      <figcaption>
+                        <strong>Engineering capability map</strong>
+                        <span>
+                          Conceptual technology groupings, not production topology.
+                        </span>
+                      </figcaption>
+
+                      <div className="architecture-capability-grid">
+                        {capability.architecture.map((item) => (
+                          <div className="architecture-capability" key={item.title}>
+                            <strong>{item.title}</strong>
+                            <span>{item.technologies}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </figure>
+                  )}
+
+                  {isTechnologySection ? (
+                    <div className="case-study-full-tech-grid">
+                      {(activeExperience?.tags ?? activeProject.stack).map((item) => (
+                        <span key={item}>{item}</span>
+                      ))}
+                    </div>
+                  ) : (
                   <div className="case-study-points">
                     {activeSection.points.map((point, index) => (
                       <article className="case-study-point" key={point}>
@@ -225,10 +274,12 @@ function CaseStudyModal({
                           0{index + 1}
                         </span>
                         <p>{point}</p>
-                        <ShieldCheck size={17} />
+                        <ShieldCheck size={17} aria-hidden="true" />
                       </article>
                     ))}
                   </div>
+
+                  )}
 
                   <div className="case-study-section-controls">
                     <button
@@ -245,7 +296,7 @@ function CaseStudyModal({
                       type="button"
                       disabled={
                         activeCaseStudySection ===
-                        activeCaseStudy.sections.length - 1
+                        sections.length - 1
                       }
                       onClick={() =>
                         onSelectSection(activeCaseStudySection + 1)
@@ -255,17 +306,15 @@ function CaseStudyModal({
                     </button>
                   </div>
                 </div>
-              </main>
+              </section>
             </div>
 
             <footer className="case-study-footer">
               <span>MAZHAR HUSSAIN SHAIK</span>
               <span>PROFESSIONAL EXPERIENCE</span>
             </footer>
-          </motion.section>
-        </motion.div>
-      )}
-    </AnimatePresence>,
+      </div>
+    </dialog>,
     document.body
   );
 }

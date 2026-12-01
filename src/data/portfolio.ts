@@ -310,8 +310,8 @@ export const projects = [
     client: 'OVERSEAS BANKING',
     category: 'Digital Banking · Microservices',
     description:
-      'Backend services for a digital banking transformation platform, with event-driven communication and transaction-oriented data workflows.',
-    stack: ['Node.js', 'NestJS', 'Kafka', 'MongoDB', 'PostgreSQL', 'Redis'],
+      'Backend engineering for a digital banking transformation platform, combining distributed microservices, secure APIs, asynchronous Kafka integrations and database optimization.',
+    stack: ['Node.js', 'NestJS', 'Apache Kafka', 'PostgreSQL', 'MongoDB', 'Redis'],
     icon: Database,
     color: 'blue',
   },
@@ -321,8 +321,8 @@ export const projects = [
     client: 'ALLEN DIGITAL',
     category: 'EdTech · eCommerce',
     description:
-      'A microservices-based backend for an online learning and course commerce platform, including payment gateway integrations.',
-    stack: ['Node.js', 'Express.js', 'REST APIs', 'Razorpay', 'HDFC'],
+      'Backend engineering and technical leadership for an online learning and course commerce platform, covering microservices, order management, payment integrations and AWS services.',
+    stack: ['Node.js', 'Express.js', 'AWS SQS', 'Kong', 'Razorpay', 'HDFC'],
     icon: Layers3,
     color: 'violet',
   },
@@ -332,8 +332,8 @@ export const projects = [
     client: 'EMERSON ELECTRIC',
     category: 'Enterprise · Mobile Backend',
     description:
-      'Enterprise backend services and integrations supporting Windows and iOS application workflows.',
-    stack: ['Node.js', 'Express.js', 'Oracle', 'NGINX', 'JMeter'],
+      'Enterprise backend engineering for Windows and iOS applications, integrating secure REST APIs, Oracle enterprise platforms, NGINX and API performance validation.',
+    stack: ['Node.js', 'Express.js', 'Oracle Mobile Hub', 'Oracle Integration Cloud', 'NGINX', 'JMeter'],
     icon: Workflow,
     color: 'orange',
   },
@@ -342,6 +342,128 @@ export const projects = [
 /* ========================================
    PROFESSIONAL CASE STUDIES
 ======================================== */
+
+
+/* ========================================
+   PROJECT ENGINEERING CAPABILITY MAPS
+======================================== */
+
+export const projectCapabilities: Record<
+  string,
+  {
+    focus: string;
+    highlights: string[];
+    architecture: {
+      title: string;
+      technologies: string;
+    }[];
+  }
+> = {
+  'business-online-x': {
+    focus: 'Distributed backend engineering',
+    highlights: [
+      'Microservices & secure APIs',
+      'Kafka-based event integration',
+      'Data modeling & query optimization',
+    ],
+    architecture: [
+      {
+        title: 'Backend services',
+        technologies: 'Node.js · NestJS · TypeScript · Python',
+      },
+      {
+        title: 'Asynchronous integration',
+        technologies: 'Apache Kafka',
+      },
+      {
+        title: 'Data & caching',
+        technologies: 'PostgreSQL · MongoDB · Redis',
+      },
+      {
+        title: 'Security',
+        technologies: 'JWT · RBAC · Authorization guards',
+      },
+      {
+        title: 'Infrastructure',
+        technologies: 'Docker · Kubernetes · AWS S3',
+      },
+      {
+        title: 'Engineering quality',
+        technologies: 'Jest · Playwright · Jenkins',
+      },
+    ],
+  },
+
+  'allen-next': {
+    focus: 'Backend engineering & technical leadership',
+    highlights: [
+      'Technical leadership within a 10-member team',
+      'Course commerce & payment integrations',
+      'AWS services & asynchronous processing',
+    ],
+    architecture: [
+      {
+        title: 'Backend services',
+        technologies: 'Node.js · Express.js · REST APIs',
+      },
+      {
+        title: 'API management',
+        technologies: 'AWS API Gateway · Kong · JWT',
+      },
+      {
+        title: 'Commerce & payments',
+        technologies: 'Order APIs · Razorpay · HDFC · Webhooks',
+      },
+      {
+        title: 'Asynchronous workflows',
+        technologies: 'AWS SQS · SNS · SES',
+      },
+      {
+        title: 'Cloud infrastructure',
+        technologies: 'EC2 · Lambda · Kubernetes',
+      },
+      {
+        title: 'Engineering delivery',
+        technologies: 'Mocha · GitHub Actions · Code reviews',
+      },
+    ],
+  },
+
+  emerson: {
+    focus: 'Enterprise backend & integration engineering',
+    highlights: [
+      'Backend APIs for Windows & iOS',
+      'Oracle enterprise integrations',
+      'API performance & load testing',
+    ],
+    architecture: [
+      {
+        title: 'Application clients',
+        technologies: 'Windows · iOS',
+      },
+      {
+        title: 'Backend services',
+        technologies: 'Node.js · Express.js · REST APIs',
+      },
+      {
+        title: 'Enterprise integration',
+        technologies: 'Oracle Mobile Hub · Oracle Integration Cloud',
+      },
+      {
+        title: 'Data layer',
+        technologies: 'Oracle Database',
+      },
+      {
+        title: 'Infrastructure & security',
+        technologies: 'NGINX · JWT · RBAC',
+      },
+      {
+        title: 'Engineering quality',
+        technologies: 'Jest · Apache JMeter',
+      },
+    ],
+  },
+};
 
 export const caseStudies = [
   {
