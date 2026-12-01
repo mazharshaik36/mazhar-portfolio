@@ -59,11 +59,11 @@ export default function DetailModal({
           <button
             ref={closeRef}
             type="button"
-            className="detail-modal-close"
+            className="case-study-close"
             aria-label="Close details"
             onClick={onClose}
           >
-            <X size={22} aria-hidden="true" />
+            <X size={21} aria-hidden="true" />
           </button>
         </header>
         <div className="detail-modal-body">{children}</div>
