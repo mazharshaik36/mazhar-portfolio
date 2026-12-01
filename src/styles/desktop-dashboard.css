@@ -1587,3 +1587,249 @@
 }
 
 /* PHASE 5.5 PROJECTS END */
+
+/* PHASE 5.6 RESUME CONTACT START */
+
+/* Primary resume CTA */
+
+.hero-copy .resume-download {
+  min-height: 44px;
+  padding: 10px 14px;
+  gap: 9px;
+  border: 1px solid var(--text);
+  border-radius: 7px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.hero-copy .resume-download:hover {
+  background: var(--text);
+  color: var(--bg);
+  border-color: var(--text);
+  box-shadow: 0 5px 18px rgba(0, 0, 0, .12);
+  transform: translateY(-2px);
+}
+
+.resume-format {
+  padding-left: 9px;
+  border-left: 1px solid currentColor;
+  font: 9px/1.4 var(--mono);
+  letter-spacing: .04em;
+}
+
+.hero-copy .resume-download:focus-visible {
+  outline-offset: 4px;
+}
+
+/* Social interaction targets */
+
+.profile-footer .socials {
+  gap: 8px;
+}
+
+.profile-footer .socials a {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.profile-footer .socials a:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* Contact disclosure trigger */
+
+.topbar .header-contact {
+  min-height: 36px;
+  padding: 8px 12px;
+  gap: 7px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text);
+  transition: border-color .18s ease, background .18s ease;
+}
+
+.topbar .header-contact:hover,
+.topbar .header-contact[aria-expanded="true"] {
+  border-color: var(--accent);
+  background: var(--surface2);
+}
+
+.topbar .header-contact:focus-visible {
+  outline-offset: 3px;
+}
+
+/* Contact dropdown */
+
+.topbar .header-contact-reveal {
+  top: calc(100% + 10px);
+  width: 320px;
+  max-width: calc(100vw - 40px);
+  padding: 14px;
+  gap: 8px;
+  border-radius: 10px;
+  overflow: visible;
+}
+
+.contact-dropdown-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 4px 3px 10px;
+}
+
+.contact-dropdown-heading strong {
+  color: var(--text);
+  font-size: 19px;
+  line-height: 1.3;
+  letter-spacing: -.035em;
+}
+
+.contact-dropdown-heading > span {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.header-contact-reveal .contact-method {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 58px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel);
+  white-space: normal;
+}
+
+.header-contact-reveal .contact-method:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.header-contact-reveal .contact-method:focus-visible {
+  outline-offset: 2px;
+}
+
+.header-contact-reveal .contact-method-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  white-space: normal;
+}
+
+.contact-method-copy small {
+  color: var(--muted);
+  font: 9px/1.4 var(--mono);
+  letter-spacing: .08em;
+}
+
+.contact-method-copy strong {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.header-contact-reveal .contact-method > svg:last-child {
+  flex: 0 0 13px;
+}
+
+/* Preserve compact desktop dashboard */
+
+@media (min-width: 821px) and (max-height: 899px) {
+  .hero-copy .resume-download {
+    margin-top: 14px;
+  }
+}
+
+@media (min-width: 821px) and (max-height: 799px) {
+  .profile-footer .socials a {
+    width: 28px;
+    height: 28px;
+  }
+
+  .hero-copy .resume-download {
+    margin-top: 12px;
+  }
+}
+
+/* Mobile contact layout */
+
+@media (max-width: 820px) {
+  .profile-footer .socials a {
+    width: 40px;
+    height: 40px;
+  }
+
+  .topbar .header-contact {
+    min-height: 36px;
+    padding: 6px 8px;
+    gap: 4px;
+  }
+}
+
+@media (max-width: 560px) {
+  .topbar .header-contact-reveal {
+    position: fixed;
+    top: 70px;
+    right: 20px;
+    width: min(320px, calc(100vw - 40px));
+    max-width: none;
+  }
+
+  .topbar .header-contact {
+    min-height: 36px;
+    padding: 4px 6px;
+    font-size: 9px;
+    letter-spacing: .02em;
+  }
+
+  .hero-copy .resume-download {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 380px) {
+  .topbar .header-contact {
+    padding: 3px;
+    gap: 3px;
+    font-size: 9px;
+  }
+
+  .topbar .header-contact-reveal {
+    top: 66px;
+    right: 16px;
+    width: calc(100vw - 32px);
+  }
+
+  .profile-footer .socials {
+    gap: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-copy .resume-download,
+  .topbar .header-contact,
+  .profile-footer .socials a {
+    transition: none;
+  }
+
+  .hero-copy .resume-download:hover,
+  .profile-footer .socials a:hover {
+    transform: none;
+  }
+}
+
+/* PHASE 5.6 RESUME CONTACT END */

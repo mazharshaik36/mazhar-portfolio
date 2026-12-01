@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowUpRight, Mail, MapPin, Moon, Phone, Sun } from 'lucide-react';
 
 type TopbarProps = {
@@ -10,28 +10,61 @@ type TopbarProps = {
 function Topbar({ theme, onToggleTheme }: TopbarProps) {
   const [showHeaderContact, setShowHeaderContact] = useState(false);
   const contactRef = useRef<HTMLDivElement>(null);
+  const contactButtonRef = useRef<HTMLButtonElement>(null);
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
     if (!showHeaderContact) return;
 
-    const handleOutsideClick = (event: MouseEvent) => {
-      if (contactRef.current && !contactRef.current.contains(event.target as Node)) {
+    let focusTimer: number | undefined;
+
+    const closeIfOutside = (target: EventTarget | null) => {
+      if (
+        target instanceof Node &&
+        contactRef.current &&
+        !contactRef.current.contains(target)
+      ) {
         setShowHeaderContact(false);
       }
+    };
+
+    const handlePointerDown = (event: PointerEvent) => {
+      closeIfOutside(event.target);
+    };
+
+    const handleFocusIn = (event: FocusEvent) => {
+      closeIfOutside(event.target);
+    };
+
+    const handleFocusOut = () => {
+      window.clearTimeout(focusTimer);
+
+      focusTimer = window.setTimeout(() => {
+        closeIfOutside(document.activeElement);
+      }, 0);
     };
 
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        event.preventDefault();
         setShowHeaderContact(false);
+        contactButtonRef.current?.focus({
+          preventScroll: true
+        });
       }
     };
 
-    document.addEventListener('mousedown', handleOutsideClick);
-    document.addEventListener('keydown', handleEscape);
+    document.addEventListener('pointerdown', handlePointerDown, true);
+    document.addEventListener('focusin', handleFocusIn, true);
+    document.addEventListener('focusout', handleFocusOut, true);
+    document.addEventListener('keydown', handleEscape, true);
 
     return () => {
-      document.removeEventListener('mousedown', handleOutsideClick);
-      document.removeEventListener('keydown', handleEscape);
+      window.clearTimeout(focusTimer);
+      document.removeEventListener('pointerdown', handlePointerDown, true);
+      document.removeEventListener('focusin', handleFocusIn, true);
+      document.removeEventListener('focusout', handleFocusOut, true);
+      document.removeEventListener('keydown', handleEscape, true);
     };
   }, [showHeaderContact]);
 
@@ -46,7 +79,7 @@ function Topbar({ theme, onToggleTheme }: TopbarProps) {
           <span className="brand-name">MAZHAR HUSSAIN SHAIK</span>
 
           <span className="header-location mobile-location">
-            <MapPin size={11} />
+            <MapPin size={11} aria-hidden="true" />
             BANGALORE, INDIA
           </span>
         </div>
@@ -54,7 +87,7 @@ function Topbar({ theme, onToggleTheme }: TopbarProps) {
 
       <div className="header-right">
         <span className="header-location desktop-location">
-          <MapPin size={13} />
+          <MapPin size={13} aria-hidden="true" />
           BANGALORE, INDIA
         </span>
 
@@ -62,48 +95,80 @@ function Topbar({ theme, onToggleTheme }: TopbarProps) {
           className="theme-toggle"
           type="button"
           onClick={onToggleTheme}
-          aria-label="Toggle color theme"
+          aria-label={theme === 'dark'
+            ? 'Switch to light theme'
+            : 'Switch to dark theme'}
         >
-          {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
+          {theme === 'dark' ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}
         </button>
 
-        <div className="header-contact-wrap" ref={contactRef}>
+        <div
+            className="header-contact-wrap"
+            ref={contactRef}
+            onBlur={(event) => {
+              const nextFocusedElement = event.relatedTarget;
+
+              if (
+                nextFocusedElement instanceof Node &&
+                !event.currentTarget.contains(nextFocusedElement)
+              ) {
+                setShowHeaderContact(false);
+              }
+            }}
+          >
           <button
             className="header-contact"
+              ref={contactButtonRef}
             type="button"
             aria-expanded={showHeaderContact}
-            aria-controls="header-contact-reveal"
+            aria-controls={
+                showHeaderContact ? 'header-contact-reveal' : undefined
+              }
             onClick={() => setShowHeaderContact((visible) => !visible)}
           >
             LET'S TALK
-            <ArrowUpRight size={14} />
+            <ArrowUpRight size={14} aria-hidden="true" />
           </button>
 
-          <AnimatePresence initial={false}>
+          <>
             {showHeaderContact && (
               <motion.div
                 id="header-contact-reveal"
                 className="contact-reveal header-contact-reveal"
-                initial={{ opacity: 0, y: -8 }}
+                role="group"
+                aria-label="Professional contact information"
+                initial={reduceMotion ? false : { opacity: 0, y: -8 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
                 transition={{
-                  duration: 0.28,
+                  duration: reduceMotion ? 0 : 0.18,
                   ease: [0.22, 1, 0.36, 1],
                 }}
               >
-                <a href="tel:+919324532957">
-                  <Phone size={15} />
-                  <span>+91 93245 32957</span>
+                <div className="contact-dropdown-heading">
+                  <strong>Let's connect.</strong>
+                  <span>Professional opportunities &amp; inquiries</span>
+                </div>
+
+                <a href="tel:+919324532957" className="contact-method">
+                  <Phone size={17} aria-hidden="true" />
+                  <span className="contact-method-copy">
+                    <small>PHONE</small>
+                    <strong>+91 93245 32957</strong>
+                  </span>
+                  <ArrowUpRight size={13} aria-hidden="true" />
                 </a>
 
-                <a href="mailto:smazhar536@gmail.com">
-                  <Mail size={15} />
-                  <span>smazhar536@gmail.com</span>
+                <a href="mailto:smazhar536@gmail.com" className="contact-method">
+                  <Mail size={17} aria-hidden="true" />
+                  <span className="contact-method-copy">
+                    <small>EMAIL</small>
+                    <strong>smazhar536@gmail.com</strong>
+                  </span>
+                  <ArrowUpRight size={13} aria-hidden="true" />
                 </a>
               </motion.div>
             )}
-          </AnimatePresence>
+          </>
         </div>
       </div>
     </header>

@@ -40,9 +40,12 @@ function ProfilePanel() {
           className="text-action resume-download"
           href="/resume.docx"
           download="Mazhar_Hussain_Shaik_Resume.docx"
+          aria-label="Download resume in Word format"
+          title="Download resume (.docx)"
         >
           <Download size={15} aria-hidden="true" />
           <span>Download Resume</span>
+          <span className="resume-format" aria-hidden="true">DOCX</span>
           <ArrowUpRight size={14} aria-hidden="true" />
         </a>
       </div>
@@ -72,7 +75,8 @@ function ProfilePanel() {
             href="https://github.com/mazharshaik36"
             target="_blank"
             rel="noopener noreferrer"
-            aria-label="GitHub"
+            aria-label="GitHub profile (opens in a new tab)"
+            title="GitHub profile"
           >
             <Github size={17} aria-hidden="true" />
           </a>
@@ -81,7 +85,8 @@ function ProfilePanel() {
             href="https://www.linkedin.com/in/smazhar536"
             target="_blank"
             rel="noopener noreferrer"
-            aria-label="LinkedIn"
+            aria-label="LinkedIn profile (opens in a new tab)"
+            title="LinkedIn profile"
           >
             <Linkedin size={17} aria-hidden="true" />
           </a>
