@@ -322,3 +322,73 @@ test('popup close controls share their appearance and respect reduced motion', a
   await aiClose.click();
   await expect(page.getByRole('dialog')).toBeHidden();
 });
+
+test('quota fallback shows portfolio evidence in chat and role fit', async ({ page }) => {
+  let chatRequests = 0;
+  await page.route('**/api/ai', (route) => {
+    const { mode } = route.request().postDataJSON();
+    const fallback = {
+      answer: 'The AI usage limit has been reached. Showing keyword matches from the portfolio.',
+      results: [{ ...evidence, excerpt: 'Event-driven architecture with Apache Kafka.' }],
+    };
+    if (mode === 'chat' && ++chatRequests === 2) return route.fulfill(stream({ fallback }));
+    return route.fulfill({ json: fallback });
+  });
+  const dialog = await open(page);
+  const results = dialog.getByRole('region', { name: 'Related portfolio results' });
+  for (let index = 0; index < 2; index++) {
+    await dialog.getByRole('textbox').fill('Kafka');
+    await dialog.getByRole('button', { name: 'Ask assistant' }).click();
+    await expect(results.getByText(/AI usage limit has been reached/)).toBeVisible();
+    await expect(results.getByRole('link', { name: evidence.title })).toBeVisible();
+  }
+  await dialog.getByRole('button', { name: 'Role fit' }).click();
+  await dialog.getByRole('textbox').fill('Kafka engineer');
+  await dialog.getByRole('button', { name: 'Assess requirements' }).click();
+  await expect(results.getByRole('link', { name: evidence.title })).toBeVisible();
+  await expect(dialog.getByRole('region', { name: 'Role assessment' })).toHaveCount(0);
+});
+
+test('search results scroll between the fixed tool heading and composer', async ({ page }) => {
+  await page.route('**/api/ai', (route) =>
+    route.fulfill({
+      json: {
+        results: Array.from({ length: 5 }, (_, index) => ({
+          ...evidence,
+          id: `search-${index}`,
+          title: `Engineering evidence ${index + 1}`,
+          excerpt: 'Backend integrations and event-driven services. '.repeat(8),
+        })),
+      },
+    })
+  );
+  const dialog = await open(page);
+  await dialog.getByRole('button', { name: 'Search', exact: true }).click();
+  await dialog.getByRole('textbox').fill('Event-driven systems');
+  await dialog.getByRole('button', { name: 'Search portfolio' }).click();
+  const results = dialog.getByRole('region', { name: 'Search results' });
+  await expect(results.getByRole('link')).toHaveCount(5);
+  const pane = dialog.getByLabel('Semantic Search content');
+  const heading = dialog.getByRole('heading', { name: 'Semantic Search' });
+  const composer = dialog.getByRole('textbox');
+  const beforeHeading = await heading.boundingBox();
+  const beforeComposer = await composer.boundingBox();
+  const paneBox = await pane.boundingBox();
+  const introBox = await dialog.locator('.ai-intro-compact').boundingBox();
+  const resultsBox = await results.boundingBox();
+  expect(introBox!.x).toBeCloseTo(resultsBox!.x, 0);
+  expect(introBox!.width).toBeCloseTo(resultsBox!.width, 0);
+  expect(paneBox!.y - (introBox!.y + introBox!.height)).toBeGreaterThanOrEqual(8);
+  await pane.focus();
+  await expect(pane).toHaveCSS('outline-style', 'none');
+  await expect(pane).toHaveCSS('mask-image', /linear-gradient/);
+  await expect(pane).toHaveCSS('scroll-padding-top', '12px');
+  await page.keyboard.press('End');
+  await expect.poll(() => pane.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  expect((await heading.boundingBox())!.y).toBe(beforeHeading!.y);
+  expect((await composer.boundingBox())!.y).toBe(beforeComposer!.y);
+  const lastResult = results.getByRole('link').last();
+  await lastResult.scrollIntoViewIfNeeded();
+  await expect(lastResult).toBeInViewport();
+  expect((await heading.boundingBox())!.y).toBe(beforeHeading!.y);
+});

@@ -50,6 +50,7 @@
 }
 
 .ai-panel {
+  --ai-gutter: clamp(16px, 3vw, 36px);
   --ai-border: color-mix(in srgb, var(--accent) 16%, var(--line));
   --ai-tint: color-mix(in srgb, var(--accent) 9%, var(--surface));
   position: fixed;
@@ -155,18 +156,54 @@
   box-shadow: inset 3px 0 var(--accent);
 }
 
-.ai-content {
+.ai-main {
   grid-area: main;
+  min-width: 0;
   min-height: 0;
-  padding: 24px clamp(16px, 3vw, 36px);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  row-gap: 12px;
+}
+
+.ai-main > .ai-content:only-child {
+  grid-row: 1 / -1;
+}
+
+.ai-content {
+  min-height: 0;
+  padding: 24px var(--ai-gutter);
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-color: var(--line) transparent;
   scrollbar-gutter: stable;
 }
 
+.ai-content:focus {
+  outline: none;
+}
+
 .ai-content:focus-visible {
-  outline-offset: -3px;
+  box-shadow: inset 2px 0 var(--accent);
+}
+
+.ai-mode-heading {
+  /* Reserve the same scrollbar space as the results pane. */
+  overflow: hidden;
+  scrollbar-gutter: stable;
+  padding: 16px var(--ai-gutter) 0;
+}
+
+.ai-mode-heading + .ai-content {
+  padding-block: 12px;
+  margin-bottom: 8px;
+  scroll-padding-block: 12px;
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 12px,
+    #000 calc(100% - 12px),
+    transparent
+  );
 }
 
 .ai-intro {
@@ -199,7 +236,9 @@
   grid-template-columns: auto 1fr;
   align-items: center;
   min-height: auto;
-  padding: 13px;
+  margin: 0;
+  padding: 10px 13px;
+  border-radius: 12px;
   background: var(--ai-tint);
 }
 
@@ -241,6 +280,12 @@
   color: var(--text);
 }
 
+.ai-intro-compact p {
+  max-width: none;
+  color: var(--muted);
+  font-size: 13px;
+}
+
 .ai-suggestions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -263,7 +308,7 @@
 .ai-composer {
   grid-area: composer;
   min-width: 0;
-  padding: 10px clamp(16px, 3vw, 36px) 12px;
+  padding: 10px var(--ai-gutter) 12px;
   border-top: 1px solid var(--line);
   background: var(--panel);
 }
@@ -520,6 +565,7 @@
   }
 
   .ai-panel {
+    --ai-gutter: 12px;
     width: calc(100% - 16px);
     height: calc(
       100dvh - max(16px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom))
@@ -558,8 +604,20 @@
     width: 15px;
   }
 
+  .ai-main {
+    row-gap: 8px;
+  }
+
   .ai-content {
-    padding: 12px;
+    padding: 12px var(--ai-gutter);
+  }
+
+  .ai-mode-heading {
+    padding-top: 8px;
+  }
+
+  .ai-mode-heading + .ai-content {
+    margin-bottom: 5px;
   }
 
   .ai-suggestions button {
@@ -582,6 +640,17 @@
 
   .ai-intro-compact {
     min-height: auto;
+    margin: 0;
+    padding: 7px 9px;
+    gap: 8px;
+  }
+
+  .ai-intro-compact h3 {
+    font-size: 16px;
+  }
+
+  .ai-intro-compact p {
+    font-size: 12px;
   }
 }
 

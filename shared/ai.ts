@@ -28,7 +28,10 @@ export type AIResponse = {
   };
 };
 export type ChatEvent =
-  { delta: string } | { sources: Evidence[]; related?: Evidence[] } | { error: string };
+  | { delta: string }
+  | { sources: Evidence[]; related?: Evidence[] }
+  | { fallback: { answer: string; results: Evidence[] } }
+  | { error: string };
 
 export async function* readFrames(body: ReadableStream<Uint8Array>, separator: string) {
   const reader = body.getReader();

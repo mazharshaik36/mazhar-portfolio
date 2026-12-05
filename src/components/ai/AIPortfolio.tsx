@@ -112,6 +112,7 @@ export default function AIPortfolio({ open, onClose }: { open: boolean; onClose:
   const [failed, setFailed] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
+  const scrollContent = useRef<HTMLDivElement>(null);
   const tool = tools[mode];
 
   useEffect(() => {
@@ -120,6 +121,10 @@ export default function AIPortfolio({ open, onClose }: { open: boolean; onClose:
     panel.showModal();
     return () => panel.close();
   }, [open]);
+
+  useEffect(() => {
+    if (scrollContent.current) scrollContent.current.scrollTop = 0;
+  }, [mode, result]);
 
   function stop(message = '') {
     active.current?.abort();
@@ -174,8 +179,9 @@ export default function AIPortfolio({ open, onClose }: { open: boolean; onClose:
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(35000)]),
       });
       if (active.current !== controller) return;
-      if (!response.ok || next.mode !== 'chat') {
-        if (!response.headers.get('content-type')?.includes('application/json')) {
+      const contentType = response.headers.get('content-type') ?? '';
+      if (!response.ok || next.mode !== 'chat' || contentType.includes('application/json')) {
+        if (!contentType.includes('application/json')) {
           throw new Error(
             response.status === 404 || response.status === 405
               ? 'The AI endpoint is unavailable on this server. For local AI, use npm run dev.'
@@ -186,7 +192,7 @@ export default function AIPortfolio({ open, onClose }: { open: boolean; onClose:
         if (!response.ok) throw new Error(data.error || 'AI request failed.');
         if (active.current === controller) {
           setResult(data);
-          setNotice(next.mode === 'fit' ? 'Role assessment ready.' : 'Search complete.');
+          setNotice(data.assessment ? 'Role assessment ready.' : 'Portfolio results ready.');
         }
       } else {
         if (
@@ -202,6 +208,11 @@ export default function AIPortfolio({ open, onClose }: { open: boolean; onClose:
           if (!frame.trim()) continue;
           const event = JSON.parse(frame) as ChatEvent;
           if ('error' in event) throw new Error(event.error);
+          if ('fallback' in event) {
+            setResult(event.fallback);
+            setNotice('Portfolio results ready.');
+            return;
+          }
           if ('sources' in event) {
             sources = event.sources;
             related = event.related;
@@ -236,6 +247,17 @@ export default function AIPortfolio({ open, onClose }: { open: boolean; onClose:
   const latest = conversation.at(-1);
   const hasOutput = Boolean(result || pending || (mode === 'chat' && latest));
   const ModeIcon = mode === 'chat' ? Bot : mode === 'fit' ? Sparkles : Search;
+  const introduction = (
+    <div className={hasOutput ? 'ai-intro ai-intro-compact' : 'ai-intro'}>
+      <span className="ai-mode-icon">
+        <ModeIcon size={24} aria-hidden="true" />
+      </span>
+      <div>
+        <h3>{tool.title}</h3>
+        <p>{tool.description}</p>
+      </div>
+    </div>
+  );
   return (
     <dialog
       ref={dialog}
@@ -286,163 +308,167 @@ export default function AIPortfolio({ open, onClose }: { open: boolean; onClose:
           );
         })}
       </nav>
-      <div className="ai-content" tabIndex={0} aria-label={tool.title + ' content'}>
-        <div className={hasOutput ? 'ai-intro ai-intro-compact' : 'ai-intro'}>
-          <span className="ai-mode-icon">
-            <ModeIcon size={24} aria-hidden="true" />
-          </span>
-          <div>
-            <h3>{tool.title}</h3>
-            <p>{tool.description}</p>
-          </div>
-        </div>
-        {!hasOutput && !busy && (
-          <div className="ai-suggestions" aria-label="Suggested prompts">
-            {tool.examples.map((example) => (
-              <button
-                key={example}
-                onClick={() => {
-                  setQuery(example);
-                  composer.current?.focus();
-                }}
-              >
-                {example}
-                <ArrowUpRight size={13} />
-              </button>
-            ))}
-          </div>
-        )}
-        {mode === 'chat' &&
-          conversation.map((item, index) => (
-            <article className="ai-answer ai-exchange" key={index}>
-              <h4>{item.question}</h4>
-              <Answer answer={item.answer} sources={item.sources} onNavigate={dismiss} />
-              {!!item.sources.length && (
-                <div className="ai-result">
-                  <strong>Portfolio evidence</strong>
-                  <EvidenceLinks items={item.sources} onNavigate={dismiss} />
-                </div>
-              )}
-              {!item.sources.length && (
-                <div className="ai-result">
-                  <p>The answer did not include a verified citation.</p>
-                  {!!item.related?.length && (
-                    <>
-                      <strong>Related portfolio entries</strong>
-                      <EvidenceLinks items={item.related} onNavigate={dismiss} />
-                    </>
-                  )}
-                </div>
-              )}
-            </article>
-          ))}
-        {pending && (
-          <article className="ai-answer">
-            <h4>{pending.question}</h4>
-            <div className="ai-stream-text">{pending.answer}</div>
-          </article>
-        )}
-        {result?.assessment && (
-          <section className="ai-answer" aria-label="Role assessment">
-            <h4>Recruiter summary</h4>
-            <p>{result.assessment.summary}</p>
-            {!!result.assessment.engineeringRoles?.length && (
-              <details className="ai-showcase" open>
-                <summary>Engineering roles and projects</summary>
-                {result.assessment.engineeringRoles.map(
-                  ({ company, role, project, period, description }) => (
-                    <article className="ai-result" key={company + period}>
-                      <strong>
-                        {company} · {project}
-                      </strong>
-                      <p>
-                        {role} · {period}
-                      </p>
-                      <p>{description}</p>
-                    </article>
-                  )
-                )}
-              </details>
-            )}
-            <h4>Documented experience</h4>
-            <dl className="ai-durations">
-              {result.assessment.durations.map(({ label, months }) => (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd>{formatMonths(months)}</dd>
-                </div>
+      <div className="ai-main">
+        {hasOutput && <div className="ai-mode-heading">{introduction}</div>}
+        <div
+          ref={scrollContent}
+          className="ai-content"
+          tabIndex={0}
+          aria-label={tool.title + ' content'}
+        >
+          {!hasOutput && introduction}
+          {!hasOutput && !busy && (
+            <div className="ai-suggestions" aria-label="Suggested prompts">
+              {tool.examples.map((example) => (
+                <button
+                  key={example}
+                  onClick={() => {
+                    setQuery(example);
+                    composer.current?.focus();
+                  }}
+                >
+                  {example}
+                  <ArrowUpRight size={13} />
+                </button>
               ))}
-            </dl>
-            <p>
-              Calendar months include the recorded start and end months. Overlaps count once per
-              category. Leadership work is documented, but its dates are unavailable.
-            </p>
-            {result.assessment.requirements.map((item, index) => (
-              <article className="ai-result" key={index}>
-                <span className="ai-match" data-status={item.status}>
-                  {item.status}
-                </span>
-                <strong>{item.requirement}</strong>
-                <p>{item.explanation}</p>
-                <EvidenceLinks
-                  items={(result.sources ?? []).filter(({ id }) => item.sourceIds.includes(id))}
-                  onNavigate={dismiss}
-                />
+            </div>
+          )}
+          {mode === 'chat' &&
+            conversation.map((item, index) => (
+              <article className="ai-answer ai-exchange" key={index}>
+                <h4>{item.question}</h4>
+                <Answer answer={item.answer} sources={item.sources} onNavigate={dismiss} />
+                {!!item.sources.length && (
+                  <div className="ai-result">
+                    <strong>Portfolio evidence</strong>
+                    <EvidenceLinks items={item.sources} onNavigate={dismiss} />
+                  </div>
+                )}
+                {!item.sources.length && (
+                  <div className="ai-result">
+                    <p>The answer did not include a verified citation.</p>
+                    {!!item.related?.length && (
+                      <>
+                        <strong>Related portfolio entries</strong>
+                        <EvidenceLinks items={item.related} onNavigate={dismiss} />
+                      </>
+                    )}
+                  </div>
+                )}
               </article>
             ))}
-          </section>
-        )}
-        {result?.results && (
-          <section className="ai-answer" aria-label="Search results">
-            <h4>Portfolio results</h4>
-            {result.answer && <p>{result.answer}</p>}
-            {!result.results.length && (
+          {pending && (
+            <article className="ai-answer">
+              <h4>{pending.question}</h4>
+              <div className="ai-stream-text">{pending.answer}</div>
+            </article>
+          )}
+          {result?.assessment && (
+            <section className="ai-answer" aria-label="Role assessment">
+              <h4>Recruiter summary</h4>
+              <p>{result.assessment.summary}</p>
+              {!!result.assessment.engineeringRoles?.length && (
+                <details className="ai-showcase" open>
+                  <summary>Engineering roles and projects</summary>
+                  {result.assessment.engineeringRoles.map(
+                    ({ company, role, project, period, description }) => (
+                      <article className="ai-result" key={company + period}>
+                        <strong>
+                          {company} · {project}
+                        </strong>
+                        <p>
+                          {role} · {period}
+                        </p>
+                        <p>{description}</p>
+                      </article>
+                    )
+                  )}
+                </details>
+              )}
+              <h4>Documented experience</h4>
+              <dl className="ai-durations">
+                {result.assessment.durations.map(({ label, months }) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>{formatMonths(months)}</dd>
+                  </div>
+                ))}
+              </dl>
               <p>
-                No relevant evidence found. Try a technology, project or engineering responsibility.
+                Calendar months include the recorded start and end months. Overlaps count once per
+                category. Leadership work is documented, but its dates are unavailable.
               </p>
-            )}
-            {result.results.map((item) => (
-              <article className="ai-result" key={item.id}>
-                <EvidenceLinks items={[item]} onNavigate={dismiss} />
-                <p>{item.excerpt}</p>
-              </article>
-            ))}
-          </section>
-        )}
-        <details className="ai-showcase">
-          <summary>
-            <Code2 size={17} /> AI Engineering Showcase
-          </summary>
-          <dl>
-            <dt>Streaming career assistant</dt>
-            <dd>
-              Gemini streams answer text through a Vercel function. Citations resolve against the
-              public portfolio after generation.
-            </dd>
-            <dt>Evidence-based role assessment</dt>
-            <dd>
-              A validated response groups job requirements by evidence. The server calculates
-              overlapping employment months separately.
-            </dd>
-            <dt>Semantic search</dt>
-            <dd>
-              Gemini embeddings rank experience, projects and skills. Redis caches portfolio vectors
-              by model and content. Keyword search covers provider outages.
-            </dd>
-            <dt>Service controls</dt>
-            <dd>
-              Server-side credentials, input and time limits, and shared Redis quotas bound
-              requests. Logs record request IDs and error statuses.
-            </dd>
-          </dl>
-          <a
-            href="https://github.com/mazharshaik36/mazhar-portfolio"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Explore the implementation
-          </a>
-        </details>
+              {result.assessment.requirements.map((item, index) => (
+                <article className="ai-result" key={index}>
+                  <span className="ai-match" data-status={item.status}>
+                    {item.status}
+                  </span>
+                  <strong>{item.requirement}</strong>
+                  <p>{item.explanation}</p>
+                  <EvidenceLinks
+                    items={(result.sources ?? []).filter(({ id }) => item.sourceIds.includes(id))}
+                    onNavigate={dismiss}
+                  />
+                </article>
+              ))}
+            </section>
+          )}
+          {result?.results && (
+            <section
+              className="ai-answer"
+              aria-label={mode === 'search' ? 'Search results' : 'Related portfolio results'}
+            >
+              <h4>Portfolio results</h4>
+              {result.answer && <p>{result.answer}</p>}
+              {!result.results.length && (
+                <p>
+                  No relevant evidence found. Try a technology, project or engineering
+                  responsibility.
+                </p>
+              )}
+              {result.results.map((item) => (
+                <article className="ai-result" key={item.id}>
+                  <EvidenceLinks items={[item]} onNavigate={dismiss} />
+                  <p>{item.excerpt}</p>
+                </article>
+              ))}
+            </section>
+          )}
+          <details className="ai-showcase">
+            <summary>
+              <Code2 size={17} /> AI Engineering Showcase
+            </summary>
+            <dl>
+              <dt>Streaming career assistant</dt>
+              <dd>
+                Gemini streams answer text through a Vercel function. Citations resolve against the
+                public portfolio after generation.
+              </dd>
+              <dt>Evidence-based role assessment</dt>
+              <dd>
+                A validated response groups job requirements by evidence. The server calculates
+                overlapping employment months separately.
+              </dd>
+              <dt>Semantic search</dt>
+              <dd>
+                Gemini embeddings rank experience, projects and skills. Redis caches portfolio
+                vectors by model and content. Keyword search covers provider outages.
+              </dd>
+              <dt>Service controls</dt>
+              <dd>
+                Server-side credentials, input and time limits, and shared Redis quotas bound
+                requests. Logs record request IDs and error statuses.
+              </dd>
+            </dl>
+            <a
+              href="https://github.com/mazharshaik36/mazhar-portfolio"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Explore the implementation
+            </a>
+          </details>
+        </div>
       </div>
       <div className="ai-composer">
         <div className="ai-notice" role="status">

@@ -52,8 +52,24 @@ const headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosnif
 const json = (data: object, status = 200, extra?: Record<string, string>) =>
   Response.json(data, { status, headers: { ...headers, ...extra } });
 
-const keywordSearch = (query: string, reason: string) =>
-  json({ results: rankSearch(query), answer: reason + ' Showing keyword matches from the portfolio.' });
+const usageLimit = 'The AI usage limit has been reached.';
+const quotaFallback = (mode: 'chat' | 'fit' | 'search', query: string) => {
+  const unavailable = {
+    chat: ' An AI answer could not be generated.',
+    fit: ' An AI role assessment could not be generated.',
+    search: '',
+  };
+  return {
+    results: rankSearch(query),
+    answer: usageLimit + unavailable[mode] + ' Showing keyword matches from the portfolio.',
+  };
+};
+
+const keywordSearch = (query: string) =>
+  json({
+    results: rankSearch(query),
+    answer: 'Semantic search is unavailable. Showing keyword matches from the portfolio.',
+  });
 
 async function readBody(request: Request) {
   if (Number(request.headers.get('content-length')) > maxBytes) return undefined;
@@ -124,7 +140,12 @@ function chatResponse(
         }
       } catch (error) {
         if (abort.signal.aborted) return;
-        send({ error: failure(error, requestId) });
+        const message = failure(error, requestId);
+        if (error instanceof GeminiError && error.status === 429) {
+          send({ fallback: quotaFallback('chat', input.query) });
+        } else {
+          send({ error: message });
+        }
         controller.close();
       }
     },
@@ -161,7 +182,7 @@ export async function POST(request: Request) {
     !process.env.UPSTASH_REDIS_REST_TOKEN
   )
     return mode === 'search'
-      ? keywordSearch(query, 'Semantic search is unavailable.')
+      ? keywordSearch(query)
       : json({ error: 'AI service is not configured.' }, 503);
 
   const signal = AbortSignal.any([request.signal, AbortSignal.timeout(25000)]);
@@ -186,13 +207,7 @@ export async function POST(request: Request) {
     });
     let limit = await clientLimit.limit(client);
     if (limit.success) limit = await globalLimit.limit('global');
-    if (!limit.success) {
-      if (mode === 'search')
-        return keywordSearch(query, 'The AI usage limit has been reached.');
-      return json({ error: 'AI usage limit reached. Try again later.' }, 429, {
-        'Retry-After': String(Math.max(1, Math.ceil((limit.reset - Date.now()) / 1000))),
-      });
-    }
+    if (!limit.success) return json(quotaFallback(mode, query));
 
     if (mode === 'search') {
       return json({ results: await search(query, redis, signal) });
@@ -231,8 +246,11 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     const message = failure(error, requestId);
+    if (error instanceof GeminiError && error.status === 429 && !request.signal.aborted) {
+      return json(quotaFallback(mode, query));
+    }
     if (mode === 'search' && !request.signal.aborted) {
-      return keywordSearch(query, 'Semantic search is unavailable.');
+      return keywordSearch(query);
     }
     return json(
       { error: message },

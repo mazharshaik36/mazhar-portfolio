@@ -234,8 +234,8 @@ test('search ranks evidence and caches corpus vectors without generation', async
 test('per-client denial skips global quota and Gemini', async (t) => {
   const calls = mockProviders(t, { denied: 'client' });
   const response = await send({ mode: 'chat', query: 'Kafka' });
-  assert.equal(response.status, 429);
-  assert.ok(Number(response.headers.get('retry-after')) > 0);
+  assert.equal(response.status, 200);
+  assert.match((await response.json()).answer, /AI answer could not be generated/);
   assert.deepEqual(calls.rate, ['client']);
   assert.equal(calls.gemini.length, 0);
 });
@@ -243,7 +243,9 @@ test('per-client denial skips global quota and Gemini', async (t) => {
 test('global denial and Redis failure prevent provider traffic', async (t) => {
   const options = { denied: 'global' };
   const calls = mockProviders(t, options);
-  assert.equal((await send({ mode: 'chat', query: 'Kafka' })).status, 429);
+  const response = await send({ mode: 'fit', query: 'Kafka' });
+  assert.equal(response.status, 200);
+  assert.match((await response.json()).answer, /AI role assessment could not be generated/);
   assert.deepEqual(calls.rate, ['client', 'global']);
   options.redisFailure = true;
   assert.equal((await send({ mode: 'fit', query: 'Kafka' })).status, 503);
@@ -268,10 +270,17 @@ test('search falls back to keyword matches when rate limiting blocks provider ca
   assert.equal(calls.gemini.length, 0);
 });
 
-test('Gemini quota exhaustion returns safe mode-specific feedback', async (t) => {
+test('Gemini quota exhaustion serves portfolio matches without inventing an assessment', async (t) => {
   mockProviders(t, { quota: true });
-  assert.equal((await send({ mode: 'fit', query: 'Kafka' })).status, 429);
-  assert.match((await events(await send({ mode: 'chat', query: 'Kafka' })))[0].error, /quota/i);
+  const fitResponse = await send({ mode: 'fit', query: 'Kafka' });
+  assert.equal(fitResponse.status, 200);
+  const fit = await fitResponse.json();
+  assert.equal(fit.assessment, undefined);
+  assert.match(fit.answer, /AI role assessment could not be generated/);
+  assert.ok(fit.results.length);
+  const [chat] = await events(await send({ mode: 'chat', query: 'Kafka' }));
+  assert.match(chat.fallback.answer, /AI answer could not be generated/);
+  assert.ok(chat.fallback.results.length);
   const search = await (await send({ mode: 'search', query: 'Kafka' })).json();
   assert.match(search.answer, /keyword matches/);
   assert.ok(search.results.length);
