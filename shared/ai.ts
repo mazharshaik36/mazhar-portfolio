@@ -16,7 +16,8 @@ export type AIResponse = {
   sources?: Evidence[];
   assessment?: { summary: string; requirements: Requirement[]; durations: Duration[] };
 };
-export type ChatEvent = { delta: string } | { sources: Evidence[] } | { error: string };
+export type ChatEvent =
+  { delta: string } | { sources: Evidence[]; related?: Evidence[] } | { error: string };
 
 export async function* readFrames(body: ReadableStream<Uint8Array>, separator: string) {
   const reader = body.getReader();

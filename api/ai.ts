@@ -81,12 +81,16 @@ function failure(error: unknown, requestId: string) {
     : 'AI temporarily unavailable. Please retry.';
 }
 
-function chatResponse(input: unknown, signal: AbortSignal, requestId: string) {
+function chatResponse(
+  input: { query: string; history: { text: string }[] },
+  signal: AbortSignal,
+  requestId: string
+) {
   const abort = new AbortController();
   const upstream = streamAnswer(
     grounding +
       ' Answer in concise Markdown, within 220 words. Immediately after each factual claim, insert one or more separate square-bracket citations using the exact value of an evidence item’s id field, for example [projects-0-0]. Keep hyphens and digits exactly as supplied. Never substitute titles, numbers or a bibliography. If evidence is insufficient, say so. Never generate links or images.',
-    input,
+    { ...input, evidence: sources },
     AbortSignal.any([signal, abort.signal])
   );
   const encoder = new TextEncoder();
@@ -100,11 +104,9 @@ function chatResponse(input: unknown, signal: AbortSignal, requestId: string) {
         if (abort.signal.aborted) return;
         if (typeof next.value !== 'string') {
           if (!answer.trim()) throw new Error('Empty answer');
-          send({
-            sources: sourceLinks(
-              sources.filter((source) => answer.includes('[' + source.id + ']'))
-            ),
-          });
+          const cited = sourceLinks(sources.filter(({ id }) => answer.includes('[' + id + ']')));
+          const related = cited.length ? [] : rankSearch(input.query).slice(0, 3);
+          send(related.length ? { sources: cited, related } : { sources: cited });
           controller.close();
         } else {
           answer += next.value;
@@ -190,7 +192,7 @@ export async function POST(request: Request) {
       }
     }
     if (mode === 'chat') {
-      return chatResponse({ query, history, evidence: sources }, signal, requestId);
+      return chatResponse({ query, history }, signal, requestId);
     }
     const schema = z.toJSONSchema(assessmentSchema, { unrepresentable: 'any' });
     delete schema.$schema;

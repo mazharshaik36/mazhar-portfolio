@@ -251,3 +251,10 @@ test('Gemini quota exhaustion returns safe mode-specific feedback', async (t) =>
   assert.match(search.answer, /keyword matches/);
   assert.ok(search.results.length);
 });
+
+test('uncited chat sends related entries separately from verified citations', async (t) => {
+  mockProviders(t, { stream: () => new Response(event('Kafka is documented in the portfolio.')) });
+  const frames = await events(await send({ mode: 'chat', query: 'Apache Kafka' }));
+  assert.deepEqual(frames.at(-1).sources, []);
+  assert.ok(frames.at(-1).related.length);
+});

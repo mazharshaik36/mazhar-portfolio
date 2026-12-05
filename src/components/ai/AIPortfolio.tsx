@@ -43,7 +43,7 @@ const tools = {
     ],
   },
 };
-type Exchange = { question: string; answer: string; sources: Evidence[] };
+type Exchange = { question: string; answer: string; sources: Evidence[]; related?: Evidence[] };
 type Attempt = { mode: Mode; query: string; prior: Exchange[] };
 
 function formatMonths(months: number | null) {
@@ -188,12 +188,16 @@ export default function AIPortfolio({ open, onClose }: { open: boolean; onClose:
           throw new Error('The assistant returned an unexpected response.');
         let answer = '';
         let sources: Evidence[] | undefined;
+        let related: Evidence[] | undefined;
         for await (const frame of readFrames(response.body, '\n')) {
           if (active.current !== controller) return;
           if (!frame.trim()) continue;
           const event = JSON.parse(frame) as ChatEvent;
           if ('error' in event) throw new Error(event.error);
-          if ('sources' in event) sources = event.sources;
+          if ('sources' in event) {
+            sources = event.sources;
+            related = event.related;
+          }
           if ('delta' in event) {
             answer += event.delta;
             setPending({ question: next.query, answer, sources: [] });
@@ -201,7 +205,7 @@ export default function AIPortfolio({ open, onClose }: { open: boolean; onClose:
         }
         if (!sources || !answer.trim()) throw new Error('The response was interrupted.');
         if (active.current !== controller) return;
-        setConversation([...next.prior, { question: next.query, answer, sources }]);
+        setConversation([...next.prior, { question: next.query, answer, sources, related }]);
         setQuery('');
         setNotice('Answer ready.');
       }
@@ -278,6 +282,17 @@ export default function AIPortfolio({ open, onClose }: { open: boolean; onClose:
               <div className="ai-result">
                 <strong>Portfolio evidence</strong>
                 <EvidenceLinks items={item.sources} onNavigate={dismiss} />
+              </div>
+            )}
+            {!item.sources.length && (
+              <div className="ai-result">
+                <p>The answer did not include a verified citation.</p>
+                {!!item.related?.length && (
+                  <>
+                    <strong>Related portfolio entries</strong>
+                    <EvidenceLinks items={item.related} onNavigate={dismiss} />
+                  </>
+                )}
               </div>
             )}
           </article>
