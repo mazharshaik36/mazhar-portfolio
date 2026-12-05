@@ -1,3 +1,4 @@
+import AILauncher from './components/ai/AILauncher';
 import { useEffect, useState } from 'react';
 import { experience, projects, tabs, type Tab } from './data/portfolio';
 
@@ -133,6 +134,7 @@ function App() {
           <ContentFooter />
         </section>
       </section>
+      <AILauncher />
     </main>
   );
 }

@@ -1,0 +1,471 @@
+import { useEffect, useRef, useState } from 'react';
+import { Sparkles, Bot, Search, Code2, X, ArrowUpRight, Send } from 'lucide-react';
+import ReactMarkdown from 'react-markdown';
+import {
+  queryLimits,
+  readFrames,
+  type AIResponse,
+  type ChatEvent,
+  type Mode,
+  type Evidence,
+  type Turn,
+} from '../../../shared/ai';
+
+const tools = {
+  chat: {
+    title: 'Career Assistant',
+    description: 'Ask about Mazhar’s engineering work and the evidence behind it.',
+    placeholder: 'Ask about my professional experience...',
+    action: 'Ask assistant',
+    examples: [
+      'What is his backend expertise?',
+      'Describe his microservices experience.',
+      'Where has he led technical delivery?',
+      'Which projects demonstrate event-driven architecture?',
+    ],
+  },
+  fit: {
+    title: 'Role Fit Analyzer',
+    description: 'Compare hiring requirements with documented experience.',
+    placeholder: 'Paste a non-confidential job description...',
+    action: 'Assess requirements',
+    examples: ['Senior Node.js Backend Engineer', 'Technical Lead — AWS and microservices'],
+  },
+  search: {
+    title: 'Semantic Search',
+    description: 'Discover portfolio evidence using natural language.',
+    placeholder: 'Search for an engineering capability...',
+    action: 'Search portfolio',
+    examples: [
+      'Distributed systems',
+      'Database performance optimization',
+      'Event-driven architecture',
+    ],
+  },
+};
+type Exchange = { question: string; answer: string; sources: Evidence[] };
+type Attempt = { mode: Mode; query: string; prior: Exchange[] };
+
+function formatMonths(months: number | null) {
+  if (months === null) return 'Duration unavailable';
+  const years = Math.floor(months / 12);
+  return [years ? `${years} yr` : '', months % 12 ? `${months % 12} mo` : '']
+    .filter(Boolean)
+    .join(' ');
+}
+
+function EvidenceLinks({ items, onNavigate }: { items: Evidence[]; onNavigate: () => void }) {
+  return items.map((item) => (
+    <a key={item.id} href={item.href} onClick={onNavigate}>
+      {item.title}
+    </a>
+  ));
+}
+
+function Answer({
+  answer,
+  sources,
+  onNavigate,
+}: {
+  answer: string;
+  sources: Evidence[];
+  onNavigate: () => void;
+}) {
+  const indexed = new Map(sources.map((item, index) => [item.id, { index, href: item.href }]));
+  const markdown = answer.replace(/\[([\w-]+)\](?![([])/g, (literal, id: string) => {
+    const citation = indexed.get(id);
+    return citation ? `[Evidence ${citation.index + 1}](${citation.href})` : literal;
+  });
+  return (
+    <div className="ai-markdown">
+      <ReactMarkdown
+        skipHtml
+        disallowedElements={['img']}
+        components={{
+          a: ({ href, children }) =>
+            sources.some((item) => item.href === href) ? (
+              <a href={href} onClick={onNavigate}>
+                {children}
+              </a>
+            ) : (
+              <span>{children}</span>
+            ),
+        }}
+      >
+        {markdown}
+      </ReactMarkdown>
+    </div>
+  );
+}
+
+export default function AIPortfolio({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [mode, setMode] = useState<Mode>('chat');
+  const [query, setQuery] = useState('');
+  const [conversation, setConversation] = useState<Exchange[]>([]);
+  const [pending, setPending] = useState<Exchange | null>(null);
+  const [result, setResult] = useState<AIResponse | null>(null);
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const active = useRef<AbortController | null>(null);
+  const attempt = useRef<Attempt | null>(null);
+  const [failed, setFailed] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const composer = useRef<HTMLTextAreaElement>(null);
+  const tool = tools[mode];
+
+  useEffect(() => {
+    const panel = dialog.current;
+    if (!open || !panel) return;
+    panel.showModal();
+    return () => panel.close();
+  }, [open]);
+
+  function stop(message = '') {
+    active.current?.abort();
+    active.current = null;
+    setBusy(false);
+    setPending(null);
+    setNotice(message);
+    setFailed(Boolean(message));
+  }
+
+  function dismiss() {
+    if (active.current) stop('Request stopped.');
+    dialog.current?.close();
+    onClose();
+  }
+
+  function clear() {
+    stop();
+    attempt.current = null;
+    setConversation([]);
+    setResult(null);
+    setQuery('');
+    composer.current?.focus();
+  }
+
+  async function submit(next: Attempt) {
+    if (active.current || !next.query.trim()) return;
+    const controller = new AbortController();
+    active.current = controller;
+    attempt.current = next;
+    setFailed(false);
+    setBusy(true);
+    setNotice('');
+    setResult(null);
+    if (next.mode === 'chat') {
+      setConversation(next.prior);
+      setPending({ question: next.query, answer: '', sources: [] });
+    }
+    try {
+      const history = next.prior.slice(-3).flatMap(({ question, answer }): Turn[] => [
+        { role: 'user', text: question },
+        { role: 'assistant', text: answer.slice(0, 6000) },
+      ]);
+      const response = await fetch('/api/ai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: next.mode,
+          query: next.query,
+          history: next.mode === 'chat' ? history : [],
+        }),
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(35000)]),
+      });
+      if (active.current !== controller) return;
+      if (!response.ok || next.mode !== 'chat') {
+        const data = (await response.json()) as AIResponse;
+        if (!response.ok) throw new Error(data.error || 'AI request failed.');
+        if (active.current === controller) {
+          setResult(data);
+          setNotice(next.mode === 'fit' ? 'Role assessment ready.' : 'Search complete.');
+        }
+      } else {
+        if (
+          !response.body ||
+          !response.headers.get('content-type')?.includes('application/x-ndjson')
+        )
+          throw new Error('The assistant returned an unexpected response.');
+        let answer = '';
+        let sources: Evidence[] | undefined;
+        for await (const frame of readFrames(response.body, '\n')) {
+          if (active.current !== controller) return;
+          if (!frame.trim()) continue;
+          const event = JSON.parse(frame) as ChatEvent;
+          if ('error' in event) throw new Error(event.error);
+          if ('sources' in event) sources = event.sources;
+          if ('delta' in event) {
+            answer += event.delta;
+            setPending({ question: next.query, answer, sources: [] });
+          }
+        }
+        if (!sources || !answer.trim()) throw new Error('The response was interrupted.');
+        if (active.current !== controller) return;
+        setConversation([...next.prior, { question: next.query, answer, sources }]);
+        setQuery('');
+        setNotice('Answer ready.');
+      }
+    } catch (error) {
+      if (active.current !== controller) return;
+      setFailed(true);
+      setNotice(
+        error instanceof Error && error.name === 'Error' && !(error instanceof SyntaxError)
+          ? error.message
+          : 'Unable to complete the request. Please retry.'
+      );
+    } finally {
+      if (active.current === controller) {
+        active.current = null;
+        setBusy(false);
+        setPending(null);
+      }
+    }
+  }
+
+  const latest = conversation.at(-1);
+  return (
+    <dialog
+      ref={dialog}
+      id="ai-workspace"
+      className="ai-panel"
+      aria-labelledby="ai-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        dismiss();
+      }}
+    >
+      <header className="ai-header">
+        <div className="ai-brand">
+          <Sparkles size={24} />
+          <h2 id="ai-title">Explore with AI</h2>
+        </div>
+        <button aria-label="Close AI workspace" onClick={dismiss}>
+          <X size={19} />
+        </button>
+      </header>
+      <nav className="ai-tabs" aria-label="AI tools">
+        {(['chat', 'fit', 'search'] as const).map((item) => {
+          const Icon = item === 'chat' ? Bot : item === 'fit' ? Sparkles : Search;
+          return (
+            <button
+              key={item}
+              aria-pressed={mode === item}
+              onClick={() => {
+                if (item === mode) return;
+                stop();
+                attempt.current = null;
+                setMode(item);
+                setQuery('');
+                setResult(null);
+              }}
+            >
+              <Icon size={16} />
+              {item === 'chat' ? 'Ask AI' : item === 'fit' ? 'Role fit' : 'Search'}
+            </button>
+          );
+        })}
+      </nav>
+      <div className="ai-intro">
+        <h3>{tool.title}</h3>
+        <p>{tool.description}</p>
+      </div>
+      {mode === 'chat' &&
+        conversation.map((item, index) => (
+          <article className="ai-answer" key={index}>
+            <h4>{item.question}</h4>
+            <Answer answer={item.answer} sources={item.sources} onNavigate={dismiss} />
+            {!!item.sources.length && (
+              <div className="ai-result">
+                <strong>Portfolio evidence</strong>
+                <EvidenceLinks items={item.sources} onNavigate={dismiss} />
+              </div>
+            )}
+          </article>
+        ))}
+      {pending && (
+        <article className="ai-answer">
+          <h4>{pending.question}</h4>
+          <div className="ai-stream-text">{pending.answer}</div>
+        </article>
+      )}
+      {result?.assessment && (
+        <section className="ai-answer" aria-label="Role assessment">
+          <h4>Recruiter summary</h4>
+          <p>{result.assessment.summary}</p>
+          <h4>Documented experience</h4>
+          <dl className="ai-durations">
+            {result.assessment.durations.map(({ label, months }) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{formatMonths(months)}</dd>
+              </div>
+            ))}
+          </dl>
+          <p>
+            Calendar months include the recorded start and end months. Overlaps count once per
+            category. Leadership work is documented, but its dates are unavailable.
+          </p>
+          {result.assessment.requirements.map((item, index) => (
+            <article className="ai-result" key={index}>
+              <span className="ai-match" data-status={item.status}>
+                {item.status}
+              </span>
+              <strong>{item.requirement}</strong>
+              <p>{item.explanation}</p>
+              <EvidenceLinks
+                items={(result.sources ?? []).filter(({ id }) => item.sourceIds.includes(id))}
+                onNavigate={dismiss}
+              />
+            </article>
+          ))}
+        </section>
+      )}
+      {result?.results && (
+        <section className="ai-answer" aria-label="Search results">
+          <h4>Portfolio results</h4>
+          {result.answer && <p>{result.answer}</p>}
+          {!result.results.length && (
+            <p>
+              No relevant evidence found. Try a technology, project or engineering responsibility.
+            </p>
+          )}
+          {result.results.map((item) => (
+            <article className="ai-result" key={item.id}>
+              <EvidenceLinks items={[item]} onNavigate={dismiss} />
+              <p>{item.excerpt}</p>
+            </article>
+          ))}
+        </section>
+      )}
+      <div className="ai-notice" role="status">
+        {busy ? 'Working with Gemini…' : notice}
+      </div>
+      <div className="ai-actions">
+        {busy && (
+          <button
+            onClick={() => {
+              stop('Request stopped.');
+              composer.current?.focus();
+            }}
+          >
+            Stop generation
+          </button>
+        )}
+        {!busy && notice && failed && (
+          <button
+            onClick={() => {
+              if (attempt.current) void submit(attempt.current);
+            }}
+          >
+            Retry
+          </button>
+        )}
+        {mode === 'chat' && latest && !busy && (
+          <>
+            <button
+              onClick={() =>
+                void navigator.clipboard.writeText(latest.answer).then(
+                  () => setNotice('Answer copied.'),
+                  () => setNotice('Clipboard unavailable.')
+                )
+              }
+            >
+              Copy answer
+            </button>
+            <button
+              onClick={() =>
+                void submit({ mode, query: latest.question, prior: conversation.slice(0, -1) })
+              }
+            >
+              Regenerate
+            </button>
+          </>
+        )}
+        {mode === 'chat' && (latest || busy || notice) && (
+          <button onClick={clear}>Clear conversation</button>
+        )}
+      </div>
+      {(!conversation.length || mode !== 'chat') && !busy && (
+        <div className="ai-suggestions">
+          {tool.examples.map((example) => (
+            <button
+              key={example}
+              onClick={() => {
+                setQuery(example);
+                composer.current?.focus();
+              }}
+            >
+              {example}
+              <ArrowUpRight size={13} />
+            </button>
+          ))}
+        </div>
+      )}
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submit({ mode, query: query.trim(), prior: mode === 'chat' ? conversation : [] });
+        }}
+      >
+        <label htmlFor="portfolio-ai-query">
+          {mode === 'fit' ? 'Job description' : 'Your query'}
+        </label>
+        <textarea
+          ref={composer}
+          id="portfolio-ai-query"
+          value={query}
+          placeholder={tool.placeholder}
+          maxLength={queryLimits[mode]}
+          readOnly={busy}
+          onChange={(event) => setQuery(event.target.value)}
+          required
+        />
+        <button className="ai-submit" disabled={busy || !query.trim()} type="submit">
+          <Send size={16} />
+          {tool.action}
+        </button>
+      </form>
+      <details className="ai-showcase">
+        <summary>
+          <Code2 size={17} /> AI Engineering Showcase
+        </summary>
+        <dl>
+          <dt>Streaming career assistant</dt>
+          <dd>
+            Gemini streams answer text through a Vercel function. Citations resolve against the
+            public portfolio after generation.
+          </dd>
+          <dt>Evidence-based role assessment</dt>
+          <dd>
+            A validated response groups job requirements by evidence. The server calculates
+            overlapping employment months separately.
+          </dd>
+          <dt>Semantic search</dt>
+          <dd>
+            Gemini embeddings rank experience, projects and skills. Redis caches portfolio vectors
+            by model and content. Keyword search covers provider outages.
+          </dd>
+          <dt>Service controls</dt>
+          <dd>
+            Server-side credentials, input and time limits, and shared Redis quotas bound requests.
+            Logs record request IDs and error statuses.
+          </dd>
+        </dl>
+        <a
+          href="https://github.com/mazharshaik36/mazhar-portfolio"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Explore the implementation
+        </a>
+      </details>
+      <footer className="ai-footer">
+        <strong>Powered by Google Gemini</strong>
+        <small>
+          Queries and recent chat turns are sent to Google. Use public, non-confidential information
+          and verify AI answers against the linked evidence.
+        </small>
+      </footer>
+    </dialog>
+  );
+}

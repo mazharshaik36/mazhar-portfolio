@@ -1,0 +1,245 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+
+const evidence = { id: 'projects-0-0', title: 'Business Online X', href: '#projects' };
+const chatAnswer =
+  '**Backend engineering** with Kafka. [projects-0-0]\n\n[Unsafe](javascript:alert%281%29) ![Remote](https://example.com/pixel.png)';
+const stream = (...events: object[]) => ({
+  status: 200,
+  contentType: 'application/x-ndjson',
+  body: events.map((event) => JSON.stringify(event)).join('\n') + '\n',
+});
+
+async function open(page: Page) {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Explore with AI' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  return page.getByRole('dialog');
+}
+
+test('portfolio navigation, lazy workspace, keyboard focus, themes and responsive layout', async ({
+  page,
+}, testInfo) => {
+  const scripts: string[] = [];
+  page.on('request', (request) => {
+    if (request.resourceType() === 'script') scripts.push(request.url());
+  });
+  await page.goto('/');
+  await expect(page).toHaveTitle(/Mazhar Hussain Shaik/);
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /vercel\.app/);
+  expect(scripts.some((url) => url.includes('AIPortfolio-'))).toBe(false);
+  await page.getByRole('button', { name: 'Switch to light theme' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await page.getByRole('tab', { name: 'Experience' }).click();
+  await expect(page).toHaveURL(/#experience$/);
+  const launcher = page.getByRole('button', { name: 'Explore with AI' });
+  await launcher.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('button', { name: 'Close AI workspace' })).toBeFocused();
+  expect(scripts.some((url) => url.includes('AIPortfolio-'))).toBe(true);
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('button', { name: 'Ask AI' })).toBeFocused();
+  const box = await dialog.boundingBox();
+  const viewport = page.viewportSize();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(viewport!.width);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(viewport!.height);
+  expect(await dialog.evaluate((panel) => panel.scrollWidth <= panel.clientWidth)).toBe(true);
+  const accessibility = await new AxeBuilder({ page }).include('#ai-workspace').analyze();
+  expect(
+    accessibility.violations.map(({ id, nodes }) => ({
+      id,
+      targets: nodes.map((node) => node.target),
+    }))
+  ).toEqual([]);
+  await page.screenshot({ path: testInfo.outputPath('light-workspace.png') });
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(launcher).toBeFocused();
+  await page.getByRole('button', { name: 'Switch to dark theme' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await launcher.click();
+  const darkAccessibility = await new AxeBuilder({ page }).include('#ai-workspace').analyze();
+  expect(darkAccessibility.violations.map(({ id }) => id)).toEqual([]);
+  await page.screenshot({ path: testInfo.outputPath('dark-workspace.png') });
+});
+
+test('career chat maintains context, renders safe Markdown, copies, regenerates and clears', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async (value: string) => {
+          document.documentElement.dataset.clipboardTest = value;
+        },
+      },
+    });
+  });
+  const sent: { query: string; history: unknown[] }[] = [];
+  await page.route('**/api/ai', async (route) => {
+    sent.push(route.request().postDataJSON());
+    await route.fulfill(stream({ delta: chatAnswer }, { sources: [evidence] }));
+  });
+  const dialog = await open(page);
+  const textbox = dialog.getByRole('textbox', { name: 'Your query' });
+  const ask = dialog.getByRole('button', { name: 'Ask assistant' });
+  await textbox.fill('Where did he use Kafka?');
+  await ask.click();
+  await expect(dialog.locator('strong', { hasText: 'Backend engineering' })).toBeVisible();
+  await expect(dialog.getByRole('link', { name: 'Unsafe' })).toHaveCount(0);
+  await expect(dialog.locator('.ai-markdown img')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Copy answer' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-clipboard-test', chatAnswer);
+  await textbox.fill('What project was that?');
+  await ask.click();
+  await expect(dialog.locator('strong', { hasText: 'Backend engineering' })).toHaveCount(2);
+  expect(sent[1].history).toEqual([
+    { role: 'user', text: sent[0].query },
+    { role: 'assistant', text: chatAnswer },
+  ]);
+  await dialog.getByRole('button', { name: 'Regenerate' }).click();
+  await expect.poll(() => sent.length).toBe(3);
+  expect(sent[2]).toEqual(sent[1]);
+  await expect(dialog.getByRole('link', { name: 'Evidence 1' })).toHaveCount(2);
+  await dialog.getByRole('link', { name: 'Evidence 1' }).last().click();
+  await expect(page).toHaveURL(/#projects$/);
+  await expect(dialog).toBeHidden();
+  await page.getByRole('button', { name: 'Explore with AI' }).click();
+  await dialog.getByRole('button', { name: 'Clear conversation' }).click();
+  await expect(dialog.getByText('What project was that?')).toHaveCount(0);
+  await expect(textbox).toBeFocused();
+});
+
+test('stop releases the composer, ignores stale work and retry recovers from an API error', async ({
+  page,
+}) => {
+  let release!: () => void;
+  const delayed = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let calls = 0;
+  await page.route('**/api/ai', async (route) => {
+    if (++calls === 1) {
+      await delayed;
+      await route.fulfill(stream({ delta: 'Stale answer' }, { sources: [] })).catch(() => {});
+    } else if (calls === 2) {
+      await route.fulfill({ status: 429, json: { error: 'AI provider quota reached.' } });
+    } else {
+      await route.fulfill(stream({ delta: 'Recovered answer' }, { sources: [] }));
+    }
+  });
+  const dialog = await open(page);
+  await dialog.getByRole('textbox').fill('Kafka');
+  await dialog.getByRole('button', { name: 'Ask assistant' }).click();
+  await expect.poll(() => calls).toBe(1);
+  await dialog.getByRole('button', { name: 'Stop generation' }).click();
+  release();
+  await expect(dialog.getByRole('status')).toHaveText('Request stopped.');
+  await dialog.getByRole('button', { name: 'Retry' }).click();
+  await expect(dialog.getByRole('status')).toHaveText('AI provider quota reached.');
+  await dialog.getByRole('button', { name: 'Retry' }).click();
+  await expect(dialog.getByText('Recovered answer')).toBeVisible();
+  await expect(dialog.getByText('Stale answer')).toHaveCount(0);
+});
+
+test('role fit shows a cited assessment and search handles results and empty states', async ({
+  page,
+}, testInfo) => {
+  await page.route('**/api/ai', (route) => {
+    const { mode, query } = route.request().postDataJSON();
+    if (mode === 'fit')
+      return route.fulfill({
+        json: {
+          sources: [evidence],
+          assessment: {
+            summary: 'Documented engineering matches.',
+            durations: [
+              { label: 'Backend engineering', months: 60 },
+              { label: 'Leadership', months: null },
+            ],
+            requirements: [
+              {
+                requirement: 'Apache Kafka',
+                status: 'demonstrated',
+                explanation: 'Built Kafka integrations.',
+                sourceIds: [evidence.id],
+              },
+              {
+                requirement: 'Rust',
+                status: 'not evidenced',
+                explanation: 'No portfolio evidence.',
+                sourceIds: [],
+              },
+            ],
+          },
+        },
+      });
+    return route.fulfill({
+      json: {
+        results:
+          query === 'Kafka'
+            ? [{ ...evidence, excerpt: 'Event-driven architecture with Apache Kafka.' }]
+            : [],
+      },
+    });
+  });
+  const dialog = await open(page);
+  await dialog.getByRole('button', { name: 'Role fit' }).click();
+  await dialog
+    .getByRole('textbox', { name: 'Job description' })
+    .fill('Backend engineer with Apache Kafka and Rust. ' + 'Additional details. '.repeat(350));
+  await dialog.getByRole('button', { name: 'Assess requirements' }).click();
+  const assessment = dialog.getByRole('region', { name: 'Role assessment' });
+  await expect(assessment.getByText('5 yr')).toBeVisible();
+  await expect(assessment.getByText('Duration unavailable', { exact: true })).toBeVisible();
+  await expect(assessment.getByText('not evidenced')).toBeVisible();
+  await expect(assessment.getByRole('link', { name: evidence.title })).toHaveAttribute(
+    'href',
+    '#projects'
+  );
+  await page.screenshot({ path: testInfo.outputPath('role-assessment.png') });
+  await dialog.getByRole('button', { name: 'Search', exact: true }).click();
+  await dialog.getByRole('textbox').fill('Kafka');
+  await dialog.getByRole('button', { name: 'Search portfolio' }).click();
+  await expect(dialog.getByText('Event-driven architecture with Apache Kafka.')).toBeVisible();
+  await dialog.getByRole('textbox').fill('xxyyzz');
+  await dialog.getByRole('button', { name: 'Search portfolio' }).click();
+  await expect(dialog.getByText(/No relevant evidence found/)).toBeVisible();
+});
+
+test('chat displays a partial answer before the stream completes', async ({ page }) => {
+  await page.addInitScript(() => {
+    const fetchOriginal = window.fetch;
+    window.fetch = (input, init) => {
+      if (input !== '/api/ai') return fetchOriginal(input, init);
+      const encode = (payload: object) => new TextEncoder().encode(JSON.stringify(payload) + '\n');
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(encode({ delta: 'The first part' }));
+          document.addEventListener(
+            'finish-test-response',
+            () => {
+              controller.enqueue(encode({ delta: ' is now complete.' }));
+              controller.enqueue(encode({ sources: [] }));
+              controller.close();
+            },
+            { once: true }
+          );
+        },
+      });
+      return Promise.resolve(
+        new Response(body, { headers: { 'Content-Type': 'application/x-ndjson' } })
+      );
+    };
+  });
+  const dialog = await open(page);
+  await dialog.getByRole('textbox').fill('Backend engineering');
+  await dialog.getByRole('button', { name: 'Ask assistant' }).click();
+  await expect(dialog.getByText('The first part', { exact: true })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Stop generation' })).toBeVisible();
+  await page.evaluate(() => document.dispatchEvent(new Event('finish-test-response')));
+  await expect(dialog.getByText('The first part is now complete.')).toBeVisible();
+  await expect(dialog.getByRole('status')).toHaveText('Answer ready.');
+});

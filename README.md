@@ -71,3 +71,11 @@ export default defineConfig([
   },
 ]);
 ```
+
+## AI-powered portfolio
+
+Open **Explore with AI** to ask career questions, compare a job description with documented experience, or search the portfolio. Citations lead to the relevant portfolio sections.
+
+Use Node.js 24 and run `npm ci` to install dependencies. `npm run dev` starts the Vite frontend. To run the frontend and the AI function together, copy the placeholder keys from `.env.example` into an ignored `.env.local`, configure Gemini and Upstash, and use `npx vercel dev`.
+
+Run `npm run lint`, `npm test`, `npm run build` and `npm run test:e2e` to verify the project. Browser tests use Chrome and a Vite preview server. See the architecture documentation for deployment settings, safeguards and operating limits. [AI architecture](docs/AI_ARCHITECTURE.md)
