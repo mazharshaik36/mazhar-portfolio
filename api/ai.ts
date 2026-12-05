@@ -52,6 +52,9 @@ const headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosnif
 const json = (data: object, status = 200, extra?: Record<string, string>) =>
   Response.json(data, { status, headers: { ...headers, ...extra } });
 
+const keywordSearch = (query: string, reason: string) =>
+  json({ results: rankSearch(query), answer: reason + ' Showing keyword matches from the portfolio.' });
+
 async function readBody(request: Request) {
   if (Number(request.headers.get('content-length')) > maxBytes) return undefined;
   const reader = request.body?.getReader();
@@ -157,7 +160,9 @@ export async function POST(request: Request) {
     !process.env.UPSTASH_REDIS_REST_URL ||
     !process.env.UPSTASH_REDIS_REST_TOKEN
   )
-    return json({ error: 'AI service is not configured.' }, 503);
+    return mode === 'search'
+      ? keywordSearch(query, 'Semantic search is unavailable.')
+      : json({ error: 'AI service is not configured.' }, 503);
 
   const signal = AbortSignal.any([request.signal, AbortSignal.timeout(25000)]);
   try {
@@ -181,22 +186,16 @@ export async function POST(request: Request) {
     });
     let limit = await clientLimit.limit(client);
     if (limit.success) limit = await globalLimit.limit('global');
-    if (!limit.success)
+    if (!limit.success) {
+      if (mode === 'search')
+        return keywordSearch(query, 'The AI usage limit has been reached.');
       return json({ error: 'AI usage limit reached. Try again later.' }, 429, {
         'Retry-After': String(Math.max(1, Math.ceil((limit.reset - Date.now()) / 1000))),
       });
+    }
 
     if (mode === 'search') {
-      try {
-        return json({ results: await search(query, redis, signal) });
-      } catch (error) {
-        if (request.signal.aborted) throw error;
-        failure(error, requestId);
-        return json({
-          results: rankSearch(query),
-          answer: 'Semantic search is unavailable. Showing keyword matches.',
-        });
-      }
+      return json({ results: await search(query, redis, signal) });
     }
     if (mode === 'chat') {
       return chatResponse({ query, history }, signal, requestId);
@@ -231,8 +230,12 @@ export async function POST(request: Request) {
       sources: sourceLinks(sources.filter((source) => ids.has(source.id))),
     });
   } catch (error) {
+    const message = failure(error, requestId);
+    if (mode === 'search' && !request.signal.aborted) {
+      return keywordSearch(query, 'Semantic search is unavailable.');
+    }
     return json(
-      { error: failure(error, requestId) },
+      { error: message },
       error instanceof GeminiError && error.status === 429 ? 429 : 503
     );
   }

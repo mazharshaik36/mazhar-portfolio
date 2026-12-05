@@ -243,10 +243,28 @@ test('per-client denial skips global quota and Gemini', async (t) => {
 test('global denial and Redis failure prevent provider traffic', async (t) => {
   const options = { denied: 'global' };
   const calls = mockProviders(t, options);
-  assert.equal((await send({ mode: 'search', query: 'Kafka' })).status, 429);
+  assert.equal((await send({ mode: 'chat', query: 'Kafka' })).status, 429);
   assert.deepEqual(calls.rate, ['client', 'global']);
   options.redisFailure = true;
-  assert.equal((await send({ mode: 'search', query: 'Kafka' })).status, 503);
+  assert.equal((await send({ mode: 'fit', query: 'Kafka' })).status, 503);
+  assert.equal(calls.gemini.length, 0);
+});
+
+test('search falls back to keyword matches when rate limiting blocks provider calls', async (t) => {
+  const options = { denied: 'client' };
+  const calls = mockProviders(t, options);
+  for (const scope of ['client', 'global']) {
+    options.denied = scope;
+    const response = await send({ mode: 'search', query: 'Emerson' });
+    assert.equal(response.status, 200);
+    const { answer, results } = await response.json();
+    assert.match(answer, /usage limit.*keyword matches from the portfolio/i);
+    assert.ok(results.some(({ title }) => title.includes('Emerson')));
+  }
+  options.redisFailure = true;
+  const unavailable = await send({ mode: 'search', query: 'Emerson' });
+  assert.equal(unavailable.status, 200);
+  assert.match((await unavailable.json()).answer, /keyword matches/);
   assert.equal(calls.gemini.length, 0);
 });
 
