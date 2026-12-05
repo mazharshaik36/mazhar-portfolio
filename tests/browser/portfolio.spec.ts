@@ -169,6 +169,16 @@ test('role fit shows a cited assessment and search handles results and empty sta
           sources: [evidence],
           assessment: {
             summary: 'Documented engineering matches.',
+            engineeringRoles: [
+              {
+                company: 'R STAR Technologies',
+                role: 'Software Engineer',
+                project: 'Emerson Electric · Enterprise Mobile Backend',
+                period: 'Jun 2021 — Aug 2022',
+                description: 'Developed enterprise backend services and integrations.',
+              },
+            ],
+
             durations: [
               { label: 'Backend engineering', months: 60 },
               { label: 'Leadership', months: null },
@@ -207,6 +217,7 @@ test('role fit shows a cited assessment and search handles results and empty sta
   await dialog.getByRole('button', { name: 'Assess requirements' }).click();
   const assessment = dialog.getByRole('region', { name: 'Role assessment' });
   await expect(assessment.getByText('5 yr')).toBeVisible();
+  await expect(assessment.getByText(/R STAR Technologies · Emerson Electric/)).toBeVisible();
   await expect(assessment.getByText('Duration unavailable', { exact: true })).toBeVisible();
   await expect(assessment.getByText('not evidenced')).toBeVisible();
   await expect(assessment.getByRole('link', { name: evidence.title })).toHaveAttribute(

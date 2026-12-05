@@ -30,11 +30,21 @@ function flatten(value: unknown, depth = 0): string {
       .join('\n');
   return '';
 }
+const sectionLabels: Record<string, string> = {
+  caseStudies: 'Case study',
+  certifications: 'Certification',
+  education: 'Education',
+  experience: 'Experience',
+  projectCapabilities: 'Project capabilities',
+  projects: 'Project',
+  skillGroups: 'Expertise',
+};
 const entries = Object.entries(portfolio).filter(([key]) => publicSections.test(key));
 const tabNames = Array.isArray(portfolio.tabs)
   ? portfolio.tabs.map(String)
   : ['Overview', 'Experience', 'Projects'];
 function destination(key: string): string {
+  if (key === 'certifications') return '#education';
   const target =
     tabNames.find((tab) => key.toLowerCase().includes(tab.toLowerCase())) ??
     tabNames.find(
@@ -45,18 +55,28 @@ function destination(key: string): string {
 }
 export const sources: Source[] = entries
   .flatMap(([key, value]) => {
-    const list = Array.isArray(value) ? value : [value];
+    const list =
+      key === 'projectCapabilities'
+        ? Object.entries(portfolio.projectCapabilities).map(([id, capability]) => ({
+            name: portfolio.projects.find((project) => project.id === id)?.name ?? id,
+            ...capability,
+          }))
+        : Array.isArray(value)
+          ? value
+          : [value];
     return list.flatMap((item, index) => {
       const record = item && typeof item === 'object' ? (item as Record<string, unknown>) : {};
       const title = [
         record.title,
         record.name,
         record.company,
+        record.project,
         record.role,
         record.category,
         record.degree,
       ].find((v) => typeof v === 'string');
-      const label = `${key.replace(/([a-z])([A-Z])/g, '$1 $2')} — ${typeof title === 'string' ? title : index + 1}`;
+      const section = sectionLabels[key] ?? key;
+      const label = typeof title === 'string' ? `${section} · ${title}` : section;
       const text = flatten(item);
       if (!text) return [];
       const chunks: Source[] = [];

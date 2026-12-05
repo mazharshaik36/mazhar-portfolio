@@ -743,6 +743,21 @@ export const skillGroups = [
    PORTFOLIO NAVIGATION
 ======================================== */
 
+export const education = {
+  degree: 'B.Tech',
+  field: 'Computer Science and Engineering',
+  institution: 'Madina Engineering College',
+  completedYear: 2012,
+};
+
+export const certifications = [{
+  name: 'MuleSoft Certified Developer',
+  level: 'Level 1 · MCD',
+  issuer: 'MuleSoft',
+  validFrom: 'April 2021',
+  validThrough: 'April 2023',
+}];
+
 export const tabs = ['Overview', 'Experience', 'Expertise', 'Projects', 'Education'] as const;
 
 export type Tab = (typeof tabs)[number];

@@ -26,13 +26,23 @@ const backendCompanies = new Set([
   'Allen Digital',
   'R STAR Technologies',
 ]);
+const softwareRoles = experience.filter((job) => /\bSoftware Engineer\b/.test(job.role));
+
+export const engineeringRoles = softwareRoles.map(
+  ({ company, role, project, period, description }) => ({
+    company,
+    role,
+    project,
+    period,
+    description,
+  })
+);
+
 export const durations: Duration[] = [
   { label: 'Total professional', months: countCalendarMonths(experience.map((job) => job.period)) },
   {
     label: 'Software engineering',
-    months: countCalendarMonths(
-      experience.filter((job) => /\bSoftware Engineer\b/.test(job.role)).map((job) => job.period)
-    ),
+    months: countCalendarMonths(softwareRoles.map((job) => job.period)),
   },
   {
     label: 'Backend engineering',

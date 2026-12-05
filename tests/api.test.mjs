@@ -201,6 +201,13 @@ test('role fit validates assessment evidence and supplies deduplicated determini
     ['demonstrated', 'not evidenced', 'partial']
   );
   assert.deepEqual(assessment.durations, durations);
+  const rstar = assessment.engineeringRoles.find(
+    ({ company }) => company === 'R STAR Technologies'
+  );
+  assert.match(rstar.project, /Emerson Electric/);
+  assert.match(rstar.description, /Oracle/);
+  assert.ok(sources.some(({ title }) => title === 'Case study · Emerson'));
+
   assert.equal(citations.length, 1);
   assert.equal(countCalendarMonths(['Jan 2020 — Mar 2020', 'Mar 2020 — May 2020']), 5);
   assert.equal(countCalendarMonths(['Jun 2021 — Present']), null);
@@ -257,4 +264,15 @@ test('uncited chat sends related entries separately from verified citations', as
   const frames = await events(await send({ mode: 'chat', query: 'Apache Kafka' }));
   assert.deepEqual(frames.at(-1).sources, []);
   assert.ok(frames.at(-1).related.length);
+});
+
+test('chat prioritizes relevant certification evidence and supplies calculated experience facts', async (t) => {
+  const calls = mockProviders(t);
+  await events(await send({ mode: 'chat', query: 'When did the MuleSoft certification expire?' }));
+  const payload = JSON.parse(calls.gemini[0].body.contents[0].parts[0].text);
+  assert.equal(payload.evidence[0].id, 'certifications-0-0');
+  assert.equal(payload.evidence[0].href, '#education');
+  assert.match(payload.evidence[0].text, /validThrough: April 2023/);
+  assert.deepEqual(payload.experienceDurations, durations);
+  assert.ok(payload.evidence.some(({ text }) => text.includes('Madina Engineering College')));
 });

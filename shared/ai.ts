@@ -14,7 +14,18 @@ export type AIResponse = {
   error?: string;
   results?: Evidence[];
   sources?: Evidence[];
-  assessment?: { summary: string; requirements: Requirement[]; durations: Duration[] };
+  assessment?: {
+    summary: string;
+    requirements: Requirement[];
+    durations: Duration[];
+    engineeringRoles?: {
+      company: string;
+      role: string;
+      project: string;
+      period: string;
+      description: string;
+    }[];
+  };
 };
 export type ChatEvent =
   { delta: string } | { sources: Evidence[]; related?: Evidence[] } | { error: string };

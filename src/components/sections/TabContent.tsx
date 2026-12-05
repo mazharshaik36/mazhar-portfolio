@@ -14,7 +14,17 @@ import {
   Workflow,
 } from 'lucide-react';
 
-import { experience, projects, projectCapabilities, skillGroups, type Tab } from '../../data/portfolio';
+import {
+  education,
+  certifications,
+  experience,
+  projects,
+  projectCapabilities,
+  skillGroups,
+  type Tab,
+} from '../../data/portfolio';
+
+const [certification] = certifications;
 
 type TabContentProps = {
   activeTab: Tab;
@@ -416,20 +426,20 @@ function TabContent({
                     <GraduationCap size={23} />
                   </div>
 
-                  <span className="education-year">2012</span>
+                  <span className="education-year">{education.completedYear}</span>
                 </div>
 
                 <span className="card-kicker">ACADEMIC QUALIFICATION</span>
 
-                <h3>B.Tech</h3>
+                <h3>{education.degree}</h3>
 
-                <h4>Computer Science and Engineering</h4>
+                <h4>{education.field}</h4>
 
-                <p className="education-institution">Madina Engineering College</p>
+                <p className="education-institution">{education.institution}</p>
 
                 <div className="education-meta">
                   <span>Undergraduate Degree</span>
-                  <span>2012</span>
+                  <span>{education.completedYear}</span>
                 </div>
               </article>
 
@@ -439,20 +449,20 @@ function TabContent({
                     <Award size={23} />
                   </div>
 
-                  <span className="education-year">2021 – 2023</span>
+                  <span className="education-year">{certification.validFrom.slice(-4)} – {certification.validThrough.slice(-4)}</span>
                 </div>
 
                 <span className="card-kicker">PROFESSIONAL CERTIFICATION</span>
 
-                <h3>MuleSoft Certified Developer</h3>
+                <h3>{certification.name}</h3>
 
-                <h4>Level 1 · MCD</h4>
+                <h4>{certification.level}</h4>
 
-                <p className="education-institution">Issued by MuleSoft</p>
+                <p className="education-institution">Issued by {certification.issuer}</p>
 
                 <div className="education-meta">
                   <span>Certification Period</span>
-                  <span>Apr '21 – Apr '23</span>
+                  <span>{certification.validFrom} – {certification.validThrough}</span>
                 </div>
               </article>
             </div>

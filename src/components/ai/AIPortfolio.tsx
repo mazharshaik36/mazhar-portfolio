@@ -55,7 +55,8 @@ function formatMonths(months: number | null) {
 }
 
 function EvidenceLinks({ items, onNavigate }: { items: Evidence[]; onNavigate: () => void }) {
-  return items.map((item) => (
+  const distinct = new Map(items.map((item) => [JSON.stringify([item.href, item.title]), item]));
+  return Array.from(distinct.values(), (item) => (
     <a key={item.id} href={item.href} onClick={onNavigate}>
       {item.title}
     </a>
@@ -345,6 +346,24 @@ export default function AIPortfolio({ open, onClose }: { open: boolean; onClose:
           <section className="ai-answer" aria-label="Role assessment">
             <h4>Recruiter summary</h4>
             <p>{result.assessment.summary}</p>
+            {!!result.assessment.engineeringRoles?.length && (
+              <details className="ai-showcase" open>
+                <summary>Engineering roles and projects</summary>
+                {result.assessment.engineeringRoles.map(
+                  ({ company, role, project, period, description }) => (
+                    <article className="ai-result" key={company + period}>
+                      <strong>
+                        {company} · {project}
+                      </strong>
+                      <p>
+                        {role} · {period}
+                      </p>
+                      <p>{description}</p>
+                    </article>
+                  )
+                )}
+              </details>
+            )}
             <h4>Documented experience</h4>
             <dl className="ai-durations">
               {result.assessment.durations.map(({ label, months }) => (
