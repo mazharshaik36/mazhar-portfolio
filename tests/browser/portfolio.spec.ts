@@ -33,6 +33,20 @@ test('portfolio navigation, lazy workspace, keyboard focus, themes and responsiv
   await page.getByRole('tab', { name: 'Experience' }).click();
   await expect(page).toHaveURL(/#experience$/);
   const launcher = page.getByRole('button', { name: 'Explore with AI' });
+  await expect(
+    page.locator('.topbar').getByRole('button', { name: 'Explore with AI' })
+  ).toBeVisible();
+  const footerName = page
+    .locator('.content-footer')
+    .getByText('MAZHAR HUSSAIN SHAIK', { exact: true });
+  await footerName.scrollIntoViewIfNeeded();
+  await expect(footerName).toBeInViewport();
+  expect(
+    await footerName.evaluate((name) => {
+      const { x, y, width, height } = name.getBoundingClientRect();
+      return name.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+    })
+  ).toBe(true);
   await launcher.focus();
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog');
@@ -235,11 +249,65 @@ test('chat displays a partial answer before the stream completes', async ({ page
     };
   });
   const dialog = await open(page);
-  await dialog.getByRole('textbox').fill('Backend engineering');
-  await dialog.getByRole('button', { name: 'Ask assistant' }).click();
+  const composer = dialog.getByRole('textbox');
+  await composer.fill('Backend engineering');
+  await composer.press('Shift+Enter');
+  await expect(composer).toHaveValue('Backend engineering\n');
+  await composer.press('Enter');
+  await expect(composer).toHaveValue('');
+  await expect(dialog.getByText('Backend engineering', { exact: true })).toBeVisible();
   await expect(dialog.getByText('The first part', { exact: true })).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Stop generation' })).toBeVisible();
   await page.evaluate(() => document.dispatchEvent(new Event('finish-test-response')));
   await expect(dialog.getByText('The first part is now complete.')).toBeVisible();
   await expect(dialog.getByRole('status')).toHaveText('Answer ready.');
+});
+
+test('popup close controls share their appearance and respect reduced motion', async ({ page }) => {
+  await page.goto('/#projects');
+  await page.getByRole('button', { name: 'Explore case study' }).click();
+  const caseClose = page.getByRole('button', { name: 'Close case study' });
+  const closeStyle = (button: typeof caseClose) =>
+    button.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        width: style.width,
+        height: style.height,
+        borderRadius: style.borderRadius,
+        background: style.backgroundColor,
+        iconTransition: getComputedStyle(element.querySelector('svg')!).transitionDuration,
+      };
+    });
+  const actionStyle = (button: typeof caseClose) =>
+    button.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return [
+        style.backgroundColor,
+        style.borderRadius,
+        style.fontSize,
+        style.minHeight,
+        style.padding,
+      ];
+    });
+  const nextStyle = await actionStyle(page.getByRole('button', { name: 'Next section' }));
+  const projectStyle = await closeStyle(caseClose);
+  expect(projectStyle.iconTransition).toBe('0.18s');
+  await caseClose.click();
+
+  await page.getByRole('button', { name: 'Explore with AI' }).click();
+  const aiClose = page.getByRole('button', { name: 'Close AI workspace' });
+  await expect(aiClose).toBeFocused();
+  expect(await closeStyle(aiClose)).toEqual(projectStyle);
+
+  await aiClose.hover();
+  const icon = aiClose.locator('svg');
+  await expect(icon).toHaveCSS('transform', 'matrix(0, 1, -1, 0, 0, 0)');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(icon).toHaveCSS('transform', 'none');
+  await page.getByRole('textbox', { name: 'Your query' }).fill('Backend engineering');
+  const ask = page.getByRole('button', { name: 'Ask assistant' });
+  await expect(ask).toBeEnabled();
+  expect(await actionStyle(ask)).toEqual(nextStyle);
+  await aiClose.click();
+  await expect(page.getByRole('dialog')).toBeHidden();
 });

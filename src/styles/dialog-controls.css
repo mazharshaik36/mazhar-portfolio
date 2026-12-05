@@ -1,0 +1,77 @@
+.dialog-close {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  justify-self: end;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease;
+}
+
+.dialog-close svg {
+  transition: transform 180ms ease;
+}
+
+.dialog-close:is(:hover, :focus-visible) {
+  border-color: var(--accent);
+  background: var(--surface-2);
+}
+
+.dialog-close:is(:hover, :focus-visible) svg {
+  transform: rotate(90deg);
+}
+
+@media (max-width: 560px) {
+  .dialog-close {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog-close,
+  .dialog-close svg {
+    transition: none;
+  }
+
+  .dialog-close:is(:hover, :focus-visible) svg {
+    transform: none;
+  }
+}
+
+.dialog-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 9px 13px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    border-color 0.2s,
+    color 0.2s;
+}
+
+.dialog-action:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.dialog-action:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}

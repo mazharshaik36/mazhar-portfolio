@@ -135,29 +135,6 @@
   border-radius: 3px;
 }
 
-.case-study-close {
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  justify-self: end;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  background: var(--surface);
-  color: var(--text);
-  cursor: pointer;
-  transition:
-    background 0.2s ease,
-    border-color 0.2s ease,
-    transform 0.2s ease;
-}
-
-.case-study-close:hover {
-  background: var(--surface-2);
-  border-color: var(--accent);
-  transform: rotate(90deg);
-}
-
 /* =========================================
    PROJECT INTRODUCTION
 ========================================= */
@@ -461,33 +438,6 @@
   margin-top: 22px;
   padding-top: 15px;
   border-top: 1px solid var(--line);
-}
-
-.case-study-section-controls button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 13px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--text);
-  font-size: 10px;
-  font-weight: 700;
-  cursor: pointer;
-  transition:
-    border-color 0.2s,
-    color 0.2s;
-}
-
-.case-study-section-controls button:hover:not(:disabled) {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.case-study-section-controls button:disabled {
-  opacity: 0.3;
-  cursor: not-allowed;
 }
 
 /* =========================================

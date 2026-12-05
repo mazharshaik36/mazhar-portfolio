@@ -111,11 +111,6 @@
     font-size: 8px;
   }
 
-  .case-study-close {
-    width: 32px;
-    height: 32px;
-  }
-
   .case-study-hero {
     grid-template-columns: 1fr;
     gap: 11px;
@@ -247,11 +242,6 @@
   .case-study-section-controls {
     margin-top: 17px;
     padding-top: 12px;
-  }
-
-  .case-study-section-controls button {
-    padding: 8px;
-    font-size: 8px;
   }
 
   .case-study-footer {

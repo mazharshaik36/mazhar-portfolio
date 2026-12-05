@@ -1,3 +1,4 @@
+import AILauncher from '../ai/AILauncher';
 import { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowUpRight, Mail, MapPin, Moon, Phone, Sun } from 'lucide-react';
@@ -90,6 +91,8 @@ function Topbar({ theme, onToggleTheme }: TopbarProps) {
           <MapPin size={13} aria-hidden="true" />
           BANGALORE, INDIA
         </span>
+
+        <AILauncher />
 
         <button
           className="theme-toggle"

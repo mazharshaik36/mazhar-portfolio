@@ -120,7 +120,7 @@ function CaseStudyModal({
               <button
                 ref={caseStudyCloseRef}
                 type="button"
-                className="case-study-close"
+                className="dialog-close"
                 onClick={onClose}
                 aria-label="Close case study"
               >
@@ -284,6 +284,7 @@ function CaseStudyModal({
                   <div className="case-study-section-controls">
                     <button
                       type="button"
+                      className="dialog-action"
                       disabled={activeCaseStudySection === 0}
                       onClick={() =>
                         onSelectSection(activeCaseStudySection - 1)
@@ -294,6 +295,7 @@ function CaseStudyModal({
 
                     <button
                       type="button"
+                      className="dialog-action"
                       disabled={
                         activeCaseStudySection ===
                         sections.length - 1
@@ -302,7 +304,7 @@ function CaseStudyModal({
                         onSelectSection(activeCaseStudySection + 1)
                       }
                     >
-                      Next section <ArrowUpRight size={15} />
+                      Next section <ArrowUpRight size={15} aria-hidden="true" />
                     </button>
                   </div>
                 </div>

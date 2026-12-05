@@ -76,6 +76,6 @@ export default defineConfig([
 
 Open **Explore with AI** to ask career questions, compare a job description with documented experience, or search the portfolio. Citations lead to the relevant portfolio sections.
 
-Use Node.js 24 and run `npm ci` to install dependencies. `npm run dev` starts the Vite frontend. To run the frontend and the AI function together, copy the placeholder keys from `.env.example` into an ignored `.env.local`, configure Gemini and Upstash, and use `npx vercel dev`.
+Use Node.js 24 and run `npm ci` to install dependencies. `npm run dev` serves the frontend and local AI API. Copy the placeholder keys from `.env.example` into an ignored `.env.local` and configure Gemini and Upstash to use the AI tools. Use `npx vercel dev` when testing Vercel’s function runtime locally.
 
 Run `npm run lint`, `npm test`, `npm run build` and `npm run test:e2e` to verify the project. Browser tests use Chrome and a Vite preview server. See the architecture documentation for deployment settings, safeguards and operating limits. [AI architecture](docs/AI_ARCHITECTURE.md)

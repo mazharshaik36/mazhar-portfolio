@@ -59,7 +59,7 @@ export default function DetailModal({
           <button
             ref={closeRef}
             type="button"
-            className="case-study-close"
+            className="dialog-close"
             aria-label="Close details"
             onClick={onClose}
           >

@@ -14,6 +14,7 @@ export default function AILauncher() {
       <button
         ref={launch}
         className="ai-launch"
+        aria-label="Explore with AI"
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => {
@@ -21,7 +22,9 @@ export default function AILauncher() {
           setOpen(true);
         }}
       >
-        <Sparkles size={19} /> Explore with AI <ArrowUpRight size={15} />
+        <Sparkles size={17} aria-hidden="true" />
+        <span className="ai-launch-label">Explore with AI</span>
+        <ArrowUpRight className="ai-launch-arrow" size={13} aria-hidden="true" />
       </button>
       {loaded && (
         <Suspense

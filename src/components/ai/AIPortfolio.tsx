@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Sparkles, Bot, Search, Code2, X, ArrowUpRight, Send } from 'lucide-react';
+import { Sparkles, Bot, Search, Code2, X, ArrowUpRight } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import {
   queryLimits,
@@ -174,6 +174,13 @@ export default function AIPortfolio({ open, onClose }: { open: boolean; onClose:
       });
       if (active.current !== controller) return;
       if (!response.ok || next.mode !== 'chat') {
+        if (!response.headers.get('content-type')?.includes('application/json')) {
+          throw new Error(
+            response.status === 404 || response.status === 405
+              ? 'The AI endpoint is unavailable on this server. For local AI, use npm run dev.'
+              : 'The AI endpoint returned an unexpected response.'
+          );
+        }
         const data = (await response.json()) as AIResponse;
         if (!response.ok) throw new Error(data.error || 'AI request failed.');
         if (active.current === controller) {
@@ -206,7 +213,6 @@ export default function AIPortfolio({ open, onClose }: { open: boolean; onClose:
         if (!sources || !answer.trim()) throw new Error('The response was interrupted.');
         if (active.current !== controller) return;
         setConversation([...next.prior, { question: next.query, answer, sources, related }]);
-        setQuery('');
         setNotice('Answer ready.');
       }
     } catch (error) {
@@ -227,6 +233,8 @@ export default function AIPortfolio({ open, onClose }: { open: boolean; onClose:
   }
 
   const latest = conversation.at(-1);
+  const hasOutput = Boolean(result || pending || (mode === 'chat' && latest));
+  const ModeIcon = mode === 'chat' ? Bot : mode === 'fit' ? Sparkles : Search;
   return (
     <dialog
       ref={dialog}
@@ -240,11 +248,18 @@ export default function AIPortfolio({ open, onClose }: { open: boolean; onClose:
     >
       <header className="ai-header">
         <div className="ai-brand">
-          <Sparkles size={24} />
+          <span className="ai-brand-icon">
+            <Sparkles size={18} aria-hidden="true" />
+          </span>
           <h2 id="ai-title">Explore with AI</h2>
         </div>
-        <button aria-label="Close AI workspace" onClick={dismiss}>
-          <X size={19} />
+        <button
+          type="button"
+          className="dialog-close"
+          aria-label="Close AI workspace"
+          onClick={dismiss}
+        >
+          <X size={21} aria-hidden="true" />
         </button>
       </header>
       <nav className="ai-tabs" aria-label="AI tools">
@@ -254,6 +269,7 @@ export default function AIPortfolio({ open, onClose }: { open: boolean; onClose:
             <button
               key={item}
               aria-pressed={mode === item}
+              aria-label={item === 'chat' ? 'Ask AI' : item === 'fit' ? 'Role fit' : 'Search'}
               onClick={() => {
                 if (item === mode) return;
                 stop();
@@ -263,224 +279,251 @@ export default function AIPortfolio({ open, onClose }: { open: boolean; onClose:
                 setResult(null);
               }}
             >
-              <Icon size={16} />
-              {item === 'chat' ? 'Ask AI' : item === 'fit' ? 'Role fit' : 'Search'}
+              <Icon size={19} aria-hidden="true" />
+              <span>{item === 'chat' ? 'Ask AI' : item === 'fit' ? 'Role fit' : 'Search'}</span>
             </button>
           );
         })}
       </nav>
-      <div className="ai-intro">
-        <h3>{tool.title}</h3>
-        <p>{tool.description}</p>
-      </div>
-      {mode === 'chat' &&
-        conversation.map((item, index) => (
-          <article className="ai-answer" key={index}>
-            <h4>{item.question}</h4>
-            <Answer answer={item.answer} sources={item.sources} onNavigate={dismiss} />
-            {!!item.sources.length && (
-              <div className="ai-result">
-                <strong>Portfolio evidence</strong>
-                <EvidenceLinks items={item.sources} onNavigate={dismiss} />
-              </div>
-            )}
-            {!item.sources.length && (
-              <div className="ai-result">
-                <p>The answer did not include a verified citation.</p>
-                {!!item.related?.length && (
-                  <>
-                    <strong>Related portfolio entries</strong>
-                    <EvidenceLinks items={item.related} onNavigate={dismiss} />
-                  </>
-                )}
-              </div>
-            )}
-          </article>
-        ))}
-      {pending && (
-        <article className="ai-answer">
-          <h4>{pending.question}</h4>
-          <div className="ai-stream-text">{pending.answer}</div>
-        </article>
-      )}
-      {result?.assessment && (
-        <section className="ai-answer" aria-label="Role assessment">
-          <h4>Recruiter summary</h4>
-          <p>{result.assessment.summary}</p>
-          <h4>Documented experience</h4>
-          <dl className="ai-durations">
-            {result.assessment.durations.map(({ label, months }) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{formatMonths(months)}</dd>
-              </div>
+      <div className="ai-content" tabIndex={0} aria-label={tool.title + ' content'}>
+        <div className={hasOutput ? 'ai-intro ai-intro-compact' : 'ai-intro'}>
+          <span className="ai-mode-icon">
+            <ModeIcon size={24} aria-hidden="true" />
+          </span>
+          <div>
+            <h3>{tool.title}</h3>
+            <p>{tool.description}</p>
+          </div>
+        </div>
+        {!hasOutput && !busy && (
+          <div className="ai-suggestions" aria-label="Suggested prompts">
+            {tool.examples.map((example) => (
+              <button
+                key={example}
+                onClick={() => {
+                  setQuery(example);
+                  composer.current?.focus();
+                }}
+              >
+                {example}
+                <ArrowUpRight size={13} />
+              </button>
             ))}
-          </dl>
-          <p>
-            Calendar months include the recorded start and end months. Overlaps count once per
-            category. Leadership work is documented, but its dates are unavailable.
-          </p>
-          {result.assessment.requirements.map((item, index) => (
-            <article className="ai-result" key={index}>
-              <span className="ai-match" data-status={item.status}>
-                {item.status}
-              </span>
-              <strong>{item.requirement}</strong>
-              <p>{item.explanation}</p>
-              <EvidenceLinks
-                items={(result.sources ?? []).filter(({ id }) => item.sourceIds.includes(id))}
-                onNavigate={dismiss}
-              />
+          </div>
+        )}
+        {mode === 'chat' &&
+          conversation.map((item, index) => (
+            <article className="ai-answer ai-exchange" key={index}>
+              <h4>{item.question}</h4>
+              <Answer answer={item.answer} sources={item.sources} onNavigate={dismiss} />
+              {!!item.sources.length && (
+                <div className="ai-result">
+                  <strong>Portfolio evidence</strong>
+                  <EvidenceLinks items={item.sources} onNavigate={dismiss} />
+                </div>
+              )}
+              {!item.sources.length && (
+                <div className="ai-result">
+                  <p>The answer did not include a verified citation.</p>
+                  {!!item.related?.length && (
+                    <>
+                      <strong>Related portfolio entries</strong>
+                      <EvidenceLinks items={item.related} onNavigate={dismiss} />
+                    </>
+                  )}
+                </div>
+              )}
             </article>
           ))}
-        </section>
-      )}
-      {result?.results && (
-        <section className="ai-answer" aria-label="Search results">
-          <h4>Portfolio results</h4>
-          {result.answer && <p>{result.answer}</p>}
-          {!result.results.length && (
+        {pending && (
+          <article className="ai-answer">
+            <h4>{pending.question}</h4>
+            <div className="ai-stream-text">{pending.answer}</div>
+          </article>
+        )}
+        {result?.assessment && (
+          <section className="ai-answer" aria-label="Role assessment">
+            <h4>Recruiter summary</h4>
+            <p>{result.assessment.summary}</p>
+            <h4>Documented experience</h4>
+            <dl className="ai-durations">
+              {result.assessment.durations.map(({ label, months }) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{formatMonths(months)}</dd>
+                </div>
+              ))}
+            </dl>
             <p>
-              No relevant evidence found. Try a technology, project or engineering responsibility.
+              Calendar months include the recorded start and end months. Overlaps count once per
+              category. Leadership work is documented, but its dates are unavailable.
             </p>
-          )}
-          {result.results.map((item) => (
-            <article className="ai-result" key={item.id}>
-              <EvidenceLinks items={[item]} onNavigate={dismiss} />
-              <p>{item.excerpt}</p>
-            </article>
-          ))}
-        </section>
-      )}
-      <div className="ai-notice" role="status">
-        {busy ? 'Working with Gemini…' : notice}
-      </div>
-      <div className="ai-actions">
-        {busy && (
-          <button
-            onClick={() => {
-              stop('Request stopped.');
-              composer.current?.focus();
-            }}
+            {result.assessment.requirements.map((item, index) => (
+              <article className="ai-result" key={index}>
+                <span className="ai-match" data-status={item.status}>
+                  {item.status}
+                </span>
+                <strong>{item.requirement}</strong>
+                <p>{item.explanation}</p>
+                <EvidenceLinks
+                  items={(result.sources ?? []).filter(({ id }) => item.sourceIds.includes(id))}
+                  onNavigate={dismiss}
+                />
+              </article>
+            ))}
+          </section>
+        )}
+        {result?.results && (
+          <section className="ai-answer" aria-label="Search results">
+            <h4>Portfolio results</h4>
+            {result.answer && <p>{result.answer}</p>}
+            {!result.results.length && (
+              <p>
+                No relevant evidence found. Try a technology, project or engineering responsibility.
+              </p>
+            )}
+            {result.results.map((item) => (
+              <article className="ai-result" key={item.id}>
+                <EvidenceLinks items={[item]} onNavigate={dismiss} />
+                <p>{item.excerpt}</p>
+              </article>
+            ))}
+          </section>
+        )}
+        <details className="ai-showcase">
+          <summary>
+            <Code2 size={17} /> AI Engineering Showcase
+          </summary>
+          <dl>
+            <dt>Streaming career assistant</dt>
+            <dd>
+              Gemini streams answer text through a Vercel function. Citations resolve against the
+              public portfolio after generation.
+            </dd>
+            <dt>Evidence-based role assessment</dt>
+            <dd>
+              A validated response groups job requirements by evidence. The server calculates
+              overlapping employment months separately.
+            </dd>
+            <dt>Semantic search</dt>
+            <dd>
+              Gemini embeddings rank experience, projects and skills. Redis caches portfolio vectors
+              by model and content. Keyword search covers provider outages.
+            </dd>
+            <dt>Service controls</dt>
+            <dd>
+              Server-side credentials, input and time limits, and shared Redis quotas bound
+              requests. Logs record request IDs and error statuses.
+            </dd>
+          </dl>
+          <a
+            href="https://github.com/mazharshaik36/mazhar-portfolio"
+            target="_blank"
+            rel="noopener noreferrer"
           >
-            Stop generation
-          </button>
-        )}
-        {!busy && notice && failed && (
-          <button
-            onClick={() => {
-              if (attempt.current) void submit(attempt.current);
-            }}
-          >
-            Retry
-          </button>
-        )}
-        {mode === 'chat' && latest && !busy && (
-          <>
-            <button
-              onClick={() =>
-                void navigator.clipboard.writeText(latest.answer).then(
-                  () => setNotice('Answer copied.'),
-                  () => setNotice('Clipboard unavailable.')
-                )
-              }
-            >
-              Copy answer
-            </button>
-            <button
-              onClick={() =>
-                void submit({ mode, query: latest.question, prior: conversation.slice(0, -1) })
-              }
-            >
-              Regenerate
-            </button>
-          </>
-        )}
-        {mode === 'chat' && (latest || busy || notice) && (
-          <button onClick={clear}>Clear conversation</button>
-        )}
+            Explore the implementation
+          </a>
+        </details>
       </div>
-      {(!conversation.length || mode !== 'chat') && !busy && (
-        <div className="ai-suggestions">
-          {tool.examples.map((example) => (
+      <div className="ai-composer">
+        <div className="ai-notice" role="status">
+          {busy ? 'Working with Gemini…' : notice}
+        </div>
+        <div className="ai-actions">
+          {busy && (
             <button
-              key={example}
               onClick={() => {
-                setQuery(example);
+                stop('Request stopped.');
                 composer.current?.focus();
               }}
             >
-              {example}
-              <ArrowUpRight size={13} />
+              Stop generation
             </button>
-          ))}
+          )}
+          {!busy && notice && failed && (
+            <button
+              onClick={() => {
+                if (attempt.current) void submit(attempt.current);
+              }}
+            >
+              Retry
+            </button>
+          )}
+          {mode === 'chat' && latest && !busy && (
+            <>
+              <button
+                onClick={() =>
+                  void navigator.clipboard.writeText(latest.answer).then(
+                    () => setNotice('Answer copied.'),
+                    () => setNotice('Clipboard unavailable.')
+                  )
+                }
+              >
+                Copy answer
+              </button>
+              <button
+                onClick={() =>
+                  void submit({ mode, query: latest.question, prior: conversation.slice(0, -1) })
+                }
+              >
+                Regenerate
+              </button>
+            </>
+          )}
+          {mode === 'chat' && (latest || busy || notice) && (
+            <button onClick={clear}>Clear conversation</button>
+          )}
         </div>
-      )}
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          void submit({ mode, query: query.trim(), prior: mode === 'chat' ? conversation : [] });
-        }}
-      >
-        <label htmlFor="portfolio-ai-query">
-          {mode === 'fit' ? 'Job description' : 'Your query'}
-        </label>
-        <textarea
-          ref={composer}
-          id="portfolio-ai-query"
-          value={query}
-          placeholder={tool.placeholder}
-          maxLength={queryLimits[mode]}
-          readOnly={busy}
-          onChange={(event) => setQuery(event.target.value)}
-          required
-        />
-        <button className="ai-submit" disabled={busy || !query.trim()} type="submit">
-          <Send size={16} />
-          {tool.action}
-        </button>
-      </form>
-      <details className="ai-showcase">
-        <summary>
-          <Code2 size={17} /> AI Engineering Showcase
-        </summary>
-        <dl>
-          <dt>Streaming career assistant</dt>
-          <dd>
-            Gemini streams answer text through a Vercel function. Citations resolve against the
-            public portfolio after generation.
-          </dd>
-          <dt>Evidence-based role assessment</dt>
-          <dd>
-            A validated response groups job requirements by evidence. The server calculates
-            overlapping employment months separately.
-          </dd>
-          <dt>Semantic search</dt>
-          <dd>
-            Gemini embeddings rank experience, projects and skills. Redis caches portfolio vectors
-            by model and content. Keyword search covers provider outages.
-          </dd>
-          <dt>Service controls</dt>
-          <dd>
-            Server-side credentials, input and time limits, and shared Redis quotas bound requests.
-            Logs record request IDs and error statuses.
-          </dd>
-        </dl>
-        <a
-          href="https://github.com/mazharshaik36/mazhar-portfolio"
-          target="_blank"
-          rel="noopener noreferrer"
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            const submittedQuery = query.trim();
+            if (active.current || !submittedQuery) return;
+            setQuery('');
+            void submit({
+              mode,
+              query: submittedQuery,
+              prior: mode === 'chat' ? conversation : [],
+            });
+          }}
         >
-          Explore the implementation
-        </a>
-      </details>
-      <footer className="ai-footer">
-        <strong>Powered by Google Gemini</strong>
-        <small>
-          Queries and recent chat turns are sent to Google. Use public, non-confidential information
-          and verify AI answers against the linked evidence.
-        </small>
-      </footer>
+          <label htmlFor="portfolio-ai-query">
+            {mode === 'fit' ? 'Job description' : 'Your query'}
+          </label>
+          <textarea
+            ref={composer}
+            id="portfolio-ai-query"
+            value={query}
+            placeholder={tool.placeholder}
+            maxLength={queryLimits[mode]}
+            readOnly={busy}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (
+                mode !== 'chat' ||
+                event.key !== 'Enter' ||
+                event.shiftKey ||
+                event.nativeEvent.isComposing
+              )
+                return;
+              event.preventDefault();
+              event.currentTarget.form?.requestSubmit();
+            }}
+            required
+          />
+          <button className="dialog-action" disabled={busy || !query.trim()} type="submit">
+            {tool.action}
+            <ArrowUpRight size={15} aria-hidden="true" />
+          </button>
+        </form>
+        <footer className="ai-footer">
+          <strong>Powered by Google Gemini</strong>
+          <small>
+            Queries and recent chat turns are sent to Google. Use public, non-confidential
+            information and verify AI answers against the linked evidence.
+          </small>
+        </footer>
+      </div>
     </dialog>
   );
 }
