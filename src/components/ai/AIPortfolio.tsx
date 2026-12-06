@@ -3,6 +3,7 @@ import { Sparkles, Bot, Search, X, ArrowUp, ArrowUpRight, Mic, Square } from 'lu
 import ReactMarkdown from 'react-markdown';
 import { useVoiceDraft } from './useVoiceDraft';
 import VoiceWaveform from './VoiceWaveform';
+import SearchVoiceGuide from './SearchVoiceGuide';
 import { EditorContent } from '@tiptap/react';
 import DraftFormatting from './DraftFormatting';
 import { usePortfolioEditor } from './usePortfolioEditor';
@@ -499,6 +500,14 @@ export default function AIPortfolio({ open, onClose }: { open: boolean; onClose:
                 </article>
               ))}
             </section>
+          )}
+          {open && mode === 'search' && result?.results && (
+            <SearchVoiceGuide
+              key={String(recording)}
+              results={result.results}
+              notice={result.answer}
+              recording={recording}
+            />
           )}
           {result?.results && (
             <section

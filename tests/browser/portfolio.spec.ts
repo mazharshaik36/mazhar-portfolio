@@ -270,6 +270,52 @@ test('role fit shows a cited assessment and search handles results and empty sta
   await expect(dialog.getByText(/No relevant evidence found/)).toBeVisible();
 });
 
+test('Search guide speaks the evidence and stops when the dialog closes', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'speechSynthesis', {
+      value: {
+        speak(utterance: SpeechSynthesisUtterance) {
+          document.body.dataset.narration = utterance.text;
+          utterance.dispatchEvent(new Event('start'));
+        },
+        cancel() {
+          document.body.removeAttribute('data-narration');
+        },
+      },
+    });
+  });
+  await page.route('**/api/ai', (route) =>
+    route.fulfill({
+      json: { results: [{ ...evidence, excerpt: 'description: Built Kafka integrations.' }] },
+    })
+  );
+  const dialog = await open(page);
+  await dialog.getByRole('button', { name: 'Search', exact: true }).click();
+  await dialog.getByRole('textbox').fill('Kafka');
+  await dialog.getByRole('button', { name: 'Search portfolio' }).click();
+  const body = page.locator('body');
+  const play = dialog.getByRole('button', { name: 'Play response' });
+  const stop = dialog.getByRole('button', { name: 'Stop response' });
+  await expect(
+    dialog.getByRole('region', { name: 'Search results' }).getByRole('link')
+  ).toBeVisible();
+  await expect(body).not.toHaveAttribute('data-narration', /.+/);
+  await play.click();
+  await expect(body).toHaveAttribute('data-narration', /Built Kafka integrations/);
+  await stop.click();
+  await expect(body).not.toHaveAttribute('data-narration', /.+/);
+  await play.click();
+  await dialog.getByRole('button', { name: 'Ask AI', exact: true }).click();
+  await expect(body).not.toHaveAttribute('data-narration', /.+/);
+  await dialog.getByRole('button', { name: 'Search', exact: true }).click();
+  await dialog.getByRole('textbox').fill('Kafka');
+  await dialog.getByRole('button', { name: 'Search portfolio' }).click();
+  await play.click();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(body).not.toHaveAttribute('data-narration', /.+/);
+});
+
 test('chat displays a partial answer before the stream completes', async ({ page }) => {
   await page.addInitScript(() => {
     const fetchOriginal = window.fetch;
@@ -551,6 +597,9 @@ test('voice typing adds editable text and sends only on confirmation', async ({ 
   await expect(microphone).toHaveCSS('border-top-width', '0px');
   await expect(microphone).toHaveCSS('border-radius', '50%');
   await microphone.focus();
+  await dialog.evaluate(async (element) => {
+    await Promise.all(element.getAnimations().map(({ finished }) => finished));
+  });
   const ring = await microphone.evaluate((element) => {
     const style = getComputedStyle(element);
     return parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
@@ -735,6 +784,7 @@ test('selected text is formatted in place and stays editable', async ({ page }) 
   await expect(input.locator('em')).toHaveCSS('font-style', 'italic');
   await expect(input.locator('em')).toHaveCSS('font-synthesis-style', 'auto');
   await expect(input.locator('strong')).toHaveText('Emerson');
+  await expect(toolbar).toBeVisible();
   await input.press('ArrowRight');
   await input.press('!');
   await expect(input).toHaveText('Emerson!');
@@ -747,6 +797,7 @@ test('selected text is formatted in place and stays editable', async ({ page }) 
       .selectOption({ label: `Heading ${level}` });
     const heading = input.getByRole('heading', { level });
     await expect(heading).toBeVisible();
+    await expect(toolbar).toBeHidden();
     await expect(input.locator(':scope > *')).toHaveCount(1);
     await input.press('ArrowRight');
     await input.press('!');
@@ -758,6 +809,7 @@ test('selected text is formatted in place and stays editable', async ({ page }) 
     await input.press('ControlOrMeta+a');
     await toolbar.getByRole('combobox', { name: 'Text style' }).selectOption({ label: 'Text' });
     await expect(input.getByRole('heading')).toHaveCount(0);
+    await expect(toolbar).toBeHidden();
   }
 
   expect(headingSizes[0]).toBeGreaterThan(headingSizes[1]);
@@ -770,10 +822,12 @@ test('selected text is formatted in place and stays editable', async ({ page }) 
     await selectLine('Emerson');
     await toolbar.getByRole('combobox', { name: 'Text style' }).selectOption({ label: style });
     await expect(input.locator(`${tag} > li`)).toHaveText('Emerson');
+    await expect(toolbar).toBeHidden();
     await expect(input.locator(tag)).toHaveCSS(
       'list-style-type',
       tag === 'ol' ? 'decimal' : 'disc'
     );
+    await input.press('ControlOrMeta+a');
     await toolbar.getByRole('combobox', { name: 'Text style' }).selectOption({ label: 'Text' });
   }
 
@@ -785,6 +839,7 @@ test('selected text is formatted in place and stays editable', async ({ page }) 
     'href',
     'https://example.com/'
   );
+  await expect(toolbar).toBeVisible();
   await dialog.getByRole('button', { name: 'Role fit' }).click();
   await dialog.getByRole('button', { name: 'Ask AI' }).click();
   await selectLine('Emerson');

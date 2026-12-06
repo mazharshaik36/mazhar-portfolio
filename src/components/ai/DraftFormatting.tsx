@@ -41,6 +41,7 @@ export default function DraftFormatting({ editor }: { editor: Editor }) {
         chain.toggleBulletList().run();
         break;
     }
+    editor.commands.setTextSelection(editor.state.selection.to);
   }
 
   function applyLink() {
