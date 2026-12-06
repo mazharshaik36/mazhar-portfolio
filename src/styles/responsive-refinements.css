@@ -128,12 +128,6 @@
     gap: 9px;
   }
 
-  .theme-toggle {
-    width: 32px;
-    height: 32px;
-    flex-shrink: 0;
-  }
-
   .header-contact {
     font-size: 9px;
     white-space: nowrap;
@@ -400,11 +394,6 @@
   .header-contact {
     font-size: 8px;
     gap: 4px;
-  }
-
-  .theme-toggle {
-    width: 29px;
-    height: 29px;
   }
 
   .profile-panel {

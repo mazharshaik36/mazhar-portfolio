@@ -189,8 +189,8 @@ function CaseStudyModal({
                       type="button"
                       className={
                         activeCaseStudySection === index
-                          ? 'case-study-nav-item active'
-                          : 'case-study-nav-item'
+                          ? 'case-study-nav-item dialog-selection active'
+                          : 'case-study-nav-item dialog-selection'
                       }
                       aria-current={
                         activeCaseStudySection === index ? 'step' : undefined

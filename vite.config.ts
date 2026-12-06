@@ -73,4 +73,13 @@ function localAI(): Plugin {
 
 export default defineConfig({
   plugins: [react(), localAI()],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('/node_modules/prosemirror-')) return 'editor-engine';
+        },
+      },
+    },
+  },
 });

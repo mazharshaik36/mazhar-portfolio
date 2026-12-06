@@ -3,6 +3,7 @@
 ======================================== */
 
 .topbar {
+  --header-control-size: 36px;
   height: 76px;
   box-sizing: border-box;
   display: flex;
@@ -121,32 +122,19 @@
    THEME TOGGLE
 ======================================== */
 
-.theme-toggle {
-  width: 36px;
-  height: 36px;
-  min-width: 36px;
+.topbar :is(.theme-toggle, .ai-launch) {
+  height: var(--header-control-size);
+  min-height: var(--header-control-size);
   flex-shrink: 0;
-
-  display: grid;
-  place-items: center;
-
-  box-sizing: border-box;
-  padding: 0;
-
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  background: var(--surface);
-
-  cursor: pointer;
-
-  transition:
-    border-color 0.15s,
-    transform 0.15s;
+  border-radius: 999px;
 }
 
-.theme-toggle:hover {
-  border-color: var(--accent);
-  transform: rotate(12deg);
+.theme-toggle {
+  width: var(--header-control-size);
+  min-width: var(--header-control-size);
+  display: grid;
+  place-items: center;
+  padding: 0;
 }
 
 /* ========================================
@@ -182,6 +170,7 @@
 
 @media (max-width: 768px) {
   .topbar {
+    --header-control-size: 32px;
     height: 64px;
     padding: 0 14px;
     gap: 10px;
@@ -226,12 +215,6 @@
     gap: 10px;
   }
 
-  .theme-toggle {
-    width: 32px;
-    height: 32px;
-    min-width: 32px;
-  }
-
   .theme-toggle svg {
     width: 16px;
     height: 16px;
@@ -256,6 +239,7 @@
 
 @media (max-width: 380px) {
   .topbar {
+    --header-control-size: 30px;
     height: 60px;
     padding: 0 10px;
     gap: 8px;
@@ -290,12 +274,6 @@
 
   .header-right {
     gap: 8px;
-  }
-
-  .theme-toggle {
-    width: 30px;
-    height: 30px;
-    min-width: 30px;
   }
 
   .theme-toggle svg {

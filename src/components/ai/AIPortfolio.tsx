@@ -1,6 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
-import { Sparkles, Bot, Search, Code2, X, ArrowUpRight } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Sparkles, Bot, Search, X, ArrowUp, ArrowUpRight, Mic, Square } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
+import { useVoiceDraft } from './useVoiceDraft';
+import VoiceWaveform from './VoiceWaveform';
+import { EditorContent } from '@tiptap/react';
+import DraftFormatting from './DraftFormatting';
+import { usePortfolioEditor } from './usePortfolioEditor';
 import {
   queryLimits,
   readFrames,
@@ -15,7 +20,7 @@ const tools = {
   chat: {
     title: 'Career Assistant',
     description: 'Ask about Mazhar’s engineering work and the evidence behind it.',
-    placeholder: 'Ask about my professional experience...',
+    placeholder: 'Ask about Mazhar’s professional experience…',
     action: 'Ask assistant',
     examples: [
       'What is his backend expertise?',
@@ -99,9 +104,37 @@ function Answer({
   );
 }
 
+function hasDraftFormatting(text: string) {
+  return /(?:^|\n)(?:#{1,3} |[-*+] |\d+\. )|\*\S[^*\n]*?\*|\[[^\]\n]+\]\([^)]+\)/.test(text);
+}
+
+function FormattedText({ text }: { text: string }) {
+  return (
+    <div className="ai-formatted-text">
+      <ReactMarkdown
+        skipHtml
+        disallowedElements={['img']}
+        components={{
+          a: ({ href, children }) =>
+            href && /^https?:\/\//i.test(href) ? (
+              <a href={href} target="_blank" rel="noopener noreferrer">
+                {children}
+              </a>
+            ) : (
+              <span>{children}</span>
+            ),
+        }}
+      >
+        {text}
+      </ReactMarkdown>
+    </div>
+  );
+}
+
 export default function AIPortfolio({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [mode, setMode] = useState<Mode>('chat');
   const [query, setQuery] = useState('');
+  const [hasSelection, setHasSelection] = useState(false);
   const [conversation, setConversation] = useState<Exchange[]>([]);
   const [pending, setPending] = useState<Exchange | null>(null);
   const [result, setResult] = useState<AIResponse | null>(null);
@@ -111,11 +144,33 @@ export default function AIPortfolio({ open, onClose }: { open: boolean; onClose:
   const attempt = useRef<Attempt | null>(null);
   const [failed, setFailed] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
-  const composer = useRef<HTMLTextAreaElement>(null);
   const scrollContent = useRef<HTMLDivElement>(null);
   const tool = tools[mode];
+  const editor = usePortfolioEditor(setQuery, setHasSelection);
+  const voice = useVoiceDraft((text) => {
+    if (!editor) return;
+    const draft = editor.getMarkdown();
+    const separator = draft && !/\s$/.test(draft) ? ' ' : '';
+    const remaining = queryLimits[mode] - draft.length - separator.length;
+    if (remaining > 0) {
+      editor
+        .chain()
+        .focus('end', { scrollIntoView: false })
+        .insertContent({ type: 'text', text: separator + text.slice(0, remaining) })
+        .run();
+    }
+  });
+  const recording = voice.phase !== 'idle';
 
   useEffect(() => {
+    if (!editor) return;
+    editor.setEditable(!busy && !recording, false);
+    editor.view.dom.setAttribute('aria-label', mode === 'fit' ? 'Job description' : 'Your query');
+    editor.view.dom.setAttribute('aria-placeholder', tool.placeholder);
+    editor.view.dom.setAttribute('data-placeholder', tool.placeholder);
+  }, [editor, busy, mode, recording, tool.placeholder]);
+
+  useLayoutEffect(() => {
     const panel = dialog.current;
     if (!open || !panel) return;
     panel.showModal();
@@ -135,23 +190,33 @@ export default function AIPortfolio({ open, onClose }: { open: boolean; onClose:
     setFailed(Boolean(message));
   }
 
+  function stopGeneration() {
+    stop('Request stopped.');
+    editor?.commands.focus(undefined, { scrollIntoView: false });
+  }
+
   function dismiss() {
+    setHasSelection(false);
+    voice.cancel();
     if (active.current) stop('Request stopped.');
     dialog.current?.close();
     onClose();
   }
 
   function clear() {
+    setHasSelection(false);
+    voice.cancel();
     stop();
     attempt.current = null;
     setConversation([]);
     setResult(null);
-    setQuery('');
-    composer.current?.focus();
+    editor?.commands.clearContent();
+    editor?.commands.focus(undefined, { scrollIntoView: false });
   }
 
   async function submit(next: Attempt) {
     if (active.current || !next.query.trim()) return;
+    voice.cancel();
     const controller = new AbortController();
     active.current = controller;
     attempt.current = next;
@@ -266,7 +331,11 @@ export default function AIPortfolio({ open, onClose }: { open: boolean; onClose:
       aria-labelledby="ai-title"
       onCancel={(event) => {
         event.preventDefault();
-        dismiss();
+        if (voice.phase === 'listening') {
+          voice.toggle();
+          return;
+        }
+        if (voice.phase !== 'finishing') dismiss();
       }}
     >
       <header className="ai-header">
@@ -291,14 +360,17 @@ export default function AIPortfolio({ open, onClose }: { open: boolean; onClose:
           return (
             <button
               key={item}
+              className="dialog-selection"
               aria-pressed={mode === item}
               aria-label={item === 'chat' ? 'Ask AI' : item === 'fit' ? 'Role fit' : 'Search'}
               onClick={() => {
                 if (item === mode) return;
+                setHasSelection(false);
+                voice.cancel();
                 stop();
                 attempt.current = null;
                 setMode(item);
-                setQuery('');
+                editor?.commands.clearContent();
                 setResult(null);
               }}
             >
@@ -323,8 +395,11 @@ export default function AIPortfolio({ open, onClose }: { open: boolean; onClose:
                 <button
                   key={example}
                   onClick={() => {
-                    setQuery(example);
-                    composer.current?.focus();
+                    editor?.commands.setContent({
+                      type: 'doc',
+                      content: [{ type: 'paragraph', content: [{ type: 'text', text: example }] }],
+                    });
+                    editor?.commands.focus(undefined, { scrollIntoView: false });
                   }}
                 >
                   {example}
@@ -336,7 +411,13 @@ export default function AIPortfolio({ open, onClose }: { open: boolean; onClose:
           {mode === 'chat' &&
             conversation.map((item, index) => (
               <article className="ai-answer ai-exchange" key={index}>
-                <h4>{item.question}</h4>
+                {hasDraftFormatting(item.question) ? (
+                  <div className="ai-question-format">
+                    <FormattedText text={item.question} />
+                  </div>
+                ) : (
+                  <h4>{item.question}</h4>
+                )}
                 <Answer answer={item.answer} sources={item.sources} onNavigate={dismiss} />
                 {!!item.sources.length && (
                   <div className="ai-result">
@@ -359,7 +440,13 @@ export default function AIPortfolio({ open, onClose }: { open: boolean; onClose:
             ))}
           {pending && (
             <article className="ai-answer">
-              <h4>{pending.question}</h4>
+              {hasDraftFormatting(pending.question) ? (
+                <div className="ai-question-format">
+                  <FormattedText text={pending.question} />
+                </div>
+              ) : (
+                <h4>{pending.question}</h4>
+              )}
               <div className="ai-stream-text">{pending.answer}</div>
             </article>
           )}
@@ -368,7 +455,7 @@ export default function AIPortfolio({ open, onClose }: { open: boolean; onClose:
               <h4>Recruiter summary</h4>
               <p>{result.assessment.summary}</p>
               {!!result.assessment.engineeringRoles?.length && (
-                <details className="ai-showcase" open>
+                <details className="ai-role-coverage" open>
                   <summary>Engineering roles and projects</summary>
                   {result.assessment.engineeringRoles.map(
                     ({ company, role, project, period, description }) => (
@@ -434,40 +521,6 @@ export default function AIPortfolio({ open, onClose }: { open: boolean; onClose:
               ))}
             </section>
           )}
-          <details className="ai-showcase">
-            <summary>
-              <Code2 size={17} /> AI Engineering Showcase
-            </summary>
-            <dl>
-              <dt>Streaming career assistant</dt>
-              <dd>
-                Gemini streams answer text through a Vercel function. Citations resolve against the
-                public portfolio after generation.
-              </dd>
-              <dt>Evidence-based role assessment</dt>
-              <dd>
-                A validated response groups job requirements by evidence. The server calculates
-                overlapping employment months separately.
-              </dd>
-              <dt>Semantic search</dt>
-              <dd>
-                Gemini embeddings rank experience, projects and skills. Redis caches portfolio
-                vectors by model and content. Keyword search covers provider outages.
-              </dd>
-              <dt>Service controls</dt>
-              <dd>
-                Server-side credentials, input and time limits, and shared Redis quotas bound
-                requests. Logs record request IDs and error statuses.
-              </dd>
-            </dl>
-            <a
-              href="https://github.com/mazharshaik36/mazhar-portfolio"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Explore the implementation
-            </a>
-          </details>
         </div>
       </div>
       <div className="ai-composer">
@@ -475,16 +528,6 @@ export default function AIPortfolio({ open, onClose }: { open: boolean; onClose:
           {busy ? 'Working with Gemini…' : notice}
         </div>
         <div className="ai-actions">
-          {busy && (
-            <button
-              onClick={() => {
-                stop('Request stopped.');
-                composer.current?.focus();
-              }}
-            >
-              Stop generation
-            </button>
-          )}
           {!busy && notice && failed && (
             <button
               onClick={() => {
@@ -520,11 +563,20 @@ export default function AIPortfolio({ open, onClose }: { open: boolean; onClose:
           )}
         </div>
         <form
+          data-recording={recording || undefined}
           onSubmit={(event) => {
             event.preventDefault();
-            const submittedQuery = query.trim();
-            if (active.current || !submittedQuery) return;
-            setQuery('');
+            const submittedQuery = editor?.getMarkdown().trim() ?? '';
+            if (active.current || voice.phase !== 'idle' || !submittedQuery) return;
+            if (submittedQuery.length > queryLimits[mode]) {
+              setNotice(
+                `Shorten your draft to ${queryLimits[mode].toLocaleString()} characters before sending.`
+              );
+              setFailed(false);
+              return;
+            }
+            editor?.commands.clearContent();
+            setHasSelection(false);
             void submit({
               mode,
               query: submittedQuery,
@@ -532,35 +584,90 @@ export default function AIPortfolio({ open, onClose }: { open: boolean; onClose:
             });
           }}
         >
-          <label htmlFor="portfolio-ai-query">
-            {mode === 'fit' ? 'Job description' : 'Your query'}
-          </label>
-          <textarea
-            ref={composer}
-            id="portfolio-ai-query"
-            value={query}
-            placeholder={tool.placeholder}
-            maxLength={queryLimits[mode]}
-            readOnly={busy}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (
-                mode !== 'chat' ||
-                event.key !== 'Enter' ||
-                event.shiftKey ||
-                event.nativeEvent.isComposing
-              )
-                return;
-              event.preventDefault();
-              event.currentTarget.form?.requestSubmit();
-            }}
-            required
+          {hasSelection && editor && !recording && !busy && <DraftFormatting editor={editor} />}
+          <EditorContent
+            editor={editor}
+            hidden={recording}
+            className="ai-editor-wrap"
+            data-empty={query.trim() ? undefined : true}
           />
-          <button className="dialog-action" disabled={busy || !query.trim()} type="submit">
-            {tool.action}
-            <ArrowUpRight size={15} aria-hidden="true" />
-          </button>
+          {recording && (
+            <>
+              <div className="ai-voice-control ai-cancel-control">
+                <button
+                  className="dialog-action ai-cancel-voice"
+                  type="button"
+                  aria-label="Cancel dictation"
+                  onClick={() => {
+                    voice.cancel();
+                    requestAnimationFrame(() =>
+                      editor?.commands.focus(undefined, { scrollIntoView: false })
+                    );
+                  }}
+                >
+                  <X size={18} aria-hidden="true" />
+                </button>
+                <span className="ai-voice-tooltip" aria-hidden="true">
+                  Cancel dictation
+                </span>
+              </div>
+              <VoiceWaveform listening={voice.phase === 'listening'} />
+            </>
+          )}
+          <div className="ai-composer-controls">
+            {voice.supported && (
+              <div className="ai-voice-control">
+                <button
+                  className="dialog-action ai-voice-button"
+                  type="button"
+                  aria-label={voice.phase === 'listening' ? 'Stop dictation' : 'Use voice typing'}
+                  aria-keyshortcuts={voice.phase === 'listening' ? 'Escape' : undefined}
+                  title={
+                    voice.phase === 'idle'
+                      ? 'Dictate using your browser’s speech recognition'
+                      : undefined
+                  }
+                  aria-pressed={voice.phase !== 'idle'}
+                  disabled={busy || voice.phase === 'finishing'}
+                  onClick={() => {
+                    setHasSelection(false);
+                    voice.toggle();
+                  }}
+                >
+                  {voice.phase === 'listening' ? (
+                    <Square size={13} fill="currentColor" aria-hidden="true" />
+                  ) : (
+                    <Mic size={16} aria-hidden="true" />
+                  )}
+                </button>
+                {voice.phase === 'listening' && (
+                  <span className="ai-voice-tooltip" aria-hidden="true">
+                    Stop dictation <kbd>Esc</kbd>
+                  </span>
+                )}
+              </div>
+            )}
+            <button
+              className="dialog-action ai-send-button"
+              disabled={!busy && (recording || !query.trim())}
+              type={busy ? 'button' : 'submit'}
+              aria-label={busy ? 'Stop generation' : tool.action}
+              title={busy ? 'Stop generation' : tool.action}
+              onClick={busy ? stopGeneration : undefined}
+            >
+              {busy ? (
+                <Square size={13} fill="currentColor" aria-hidden="true" />
+              ) : (
+                <ArrowUp size={19} strokeWidth={2.5} aria-hidden="true" />
+              )}
+            </button>
+          </div>
         </form>
+        {voice.supported && (
+          <div className="ai-voice-status" aria-live="polite">
+            {voice.phase === 'finishing' ? 'Transcribing…' : voice.message}
+          </div>
+        )}
         <footer className="ai-footer">
           <strong>Powered by Google Gemini</strong>
           <small>

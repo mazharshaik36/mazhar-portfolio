@@ -288,17 +288,6 @@
     border-color 0.2s;
 }
 
-.case-study-nav-item:hover {
-  background: var(--surface);
-  color: var(--text);
-}
-
-.case-study-nav-item.active {
-  color: var(--text);
-  background: var(--surface);
-  border-color: rgba(141, 168, 255, 0.25);
-}
-
 .case-study-nav-number {
   color: var(--accent);
   font: 9px var(--mono);

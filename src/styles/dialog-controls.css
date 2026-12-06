@@ -6,8 +6,12 @@
   width: 40px;
   height: 40px;
   padding: 0;
-  border: 1px solid var(--line);
   border-radius: 50%;
+}
+
+.dialog-close,
+.topbar :is(.theme-toggle, .ai-launch) {
+  border: 1px solid var(--line);
   background: var(--surface);
   color: var(--text);
   cursor: pointer;
@@ -20,9 +24,18 @@
   transition: transform 180ms ease;
 }
 
-.dialog-close:is(:hover, :focus-visible) {
+.dialog-close:is(:hover, :focus-visible),
+.topbar :is(.theme-toggle, .ai-launch):is(:hover, :focus-visible) {
   border-color: var(--accent);
   background: var(--surface-2);
+}
+
+.dialog-close:focus-visible,
+.topbar :is(.ai-launch, .theme-toggle):focus-visible {
+  border-color: transparent;
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+  transition-property: background-color, transform;
 }
 
 .dialog-close:is(:hover, :focus-visible) svg {
@@ -38,7 +51,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .dialog-close,
-  .dialog-close svg {
+  .dialog-close svg,
+  .topbar :is(.theme-toggle, .ai-launch) {
     transition: none;
   }
 
@@ -74,4 +88,14 @@
 .dialog-action:disabled {
   opacity: 0.3;
   cursor: not-allowed;
+}
+
+.dialog-selection:hover,
+.dialog-selection:is([aria-current='step'], [aria-pressed='true']) {
+  color: var(--text);
+  background: var(--surface);
+}
+
+.dialog-selection:is([aria-current='step'], [aria-pressed='true']) {
+  border-color: color-mix(in srgb, var(--accent) 25%, transparent);
 }

@@ -28,8 +28,43 @@ test('portfolio navigation, lazy workspace, keyboard focus, themes and responsiv
   await expect(page).toHaveTitle(/Mazhar Hussain Shaik/);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /vercel\.app/);
   expect(scripts.some((url) => url.includes('AIPortfolio-'))).toBe(false);
-  await page.getByRole('button', { name: 'Switch to light theme' }).click();
+  const topbar = page.locator('.topbar');
+  const launcherButton = topbar.getByRole('button', { name: 'Explore with AI' });
+  const themeButton = topbar.locator('.theme-toggle');
+  const restingStyle = (button: typeof launcherButton) =>
+    button.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return [style.height, style.borderColor, style.backgroundColor, style.color, style.boxShadow];
+    });
+  async function assertHeaderControls() {
+    await page.mouse.move(1, 160);
+    await page.locator('body').click({ position: { x: 1, y: 160 } });
+    await expect
+      .poll(async () => {
+        const [launcherStyle, themeStyle] = await Promise.all([
+          restingStyle(launcherButton),
+          restingStyle(themeButton),
+        ]);
+        return JSON.stringify(launcherStyle) === JSON.stringify(themeStyle);
+      })
+      .toBe(true);
+    await topbar.locator('.brand').focus();
+    let ring = '';
+    for (const control of [launcherButton, themeButton]) {
+      await page.keyboard.press('Tab');
+      await expect(control).toBeFocused();
+      await expect(control).toHaveCSS('outline-width', '2px');
+      await expect(control).toHaveCSS('outline-offset', '0px');
+      await expect(control).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
+      const outline = await control.evaluate((element) => getComputedStyle(element).outlineColor);
+      if (ring) expect(outline).toBe(ring);
+      ring = outline;
+    }
+  }
+  await assertHeaderControls();
+  await themeButton.click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await assertHeaderControls();
   await page.getByRole('tab', { name: 'Experience' }).click();
   await expect(page).toHaveURL(/#experience$/);
   const launcher = page.getByRole('button', { name: 'Explore with AI' });
@@ -77,6 +112,7 @@ test('portfolio navigation, lazy workspace, keyboard focus, themes and responsiv
   const darkAccessibility = await new AxeBuilder({ page }).include('#ai-workspace').analyze();
   expect(darkAccessibility.violations.map(({ id }) => id)).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath('dark-workspace.png') });
+  await expect(dialog.getByText('AI Engineering Showcase', { exact: true })).toHaveCount(0);
 });
 
 test('career chat maintains context, renders safe Markdown, copies, regenerates and clears', async ({
@@ -263,12 +299,15 @@ test('chat displays a partial answer before the stream completes', async ({ page
   const composer = dialog.getByRole('textbox');
   await composer.fill('Backend engineering');
   await composer.press('Shift+Enter');
-  await expect(composer).toHaveValue('Backend engineering\n');
+  await expect(composer.locator('br')).not.toHaveCount(0);
   await composer.press('Enter');
-  await expect(composer).toHaveValue('');
+  await expect(composer).toHaveText('');
   await expect(dialog.getByText('Backend engineering', { exact: true })).toBeVisible();
   await expect(dialog.getByText('The first part', { exact: true })).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Stop generation' })).toBeVisible();
+  const stop = dialog.getByRole('button', { name: 'Stop generation' });
+  await expect(stop).toHaveClass(/ai-send-button/);
+  await expect(stop).toBeEnabled();
+  await expect(dialog.getByRole('button', { name: 'Ask assistant' })).toHaveCount(0);
   await page.evaluate(() => document.dispatchEvent(new Event('finish-test-response')));
   await expect(dialog.getByText('The first part is now complete.')).toBeVisible();
   await expect(dialog.getByRole('status')).toHaveText('Answer ready.');
@@ -276,8 +315,17 @@ test('chat displays a partial answer before the stream completes', async ({ page
 
 test('popup close controls share their appearance and respect reduced motion', async ({ page }) => {
   await page.goto('/#projects');
-  await page.getByRole('button', { name: 'Explore case study' }).click();
+  await page.getByRole('button', { name: 'Explore case study' }).press('Enter');
   const caseClose = page.getByRole('button', { name: 'Close case study' });
+  const selectedStyle = (button: typeof caseClose) =>
+    button.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return [style.backgroundColor, style.borderColor, style.color, style.boxShadow];
+    });
+  const caseSelection = await selectedStyle(
+    page.locator('.case-study-nav-item[aria-current="step"]')
+  );
+
   const closeStyle = (button: typeof caseClose) =>
     button.evaluate((element) => {
       const style = getComputedStyle(element);
@@ -289,25 +337,43 @@ test('popup close controls share their appearance and respect reduced motion', a
         iconTransition: getComputedStyle(element.querySelector('svg')!).transitionDuration,
       };
     });
-  const actionStyle = (button: typeof caseClose) =>
-    button.evaluate((element) => {
-      const style = getComputedStyle(element);
-      return [
-        style.backgroundColor,
-        style.borderRadius,
-        style.fontSize,
-        style.minHeight,
-        style.padding,
-      ];
+  async function expectSingleRing(button: typeof caseClose) {
+    await expect(button).toBeFocused();
+    await expect(button).toHaveCSS('outline-width', '2px');
+    await expect(button).toHaveCSS('outline-offset', '0px');
+    await expect(button).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
+    const focusedSurface = await button.evaluate((element) => {
+      const swatch = document.createElement('span');
+      swatch.style.color = 'var(--surface-2)';
+      element.append(swatch);
+      const color = getComputedStyle(swatch).color;
+      swatch.remove();
+      return color;
     });
-  const nextStyle = await actionStyle(page.getByRole('button', { name: 'Next section' }));
+    await expect(button).toHaveCSS('background-color', focusedSurface);
+    const usesThemeAccent = await button.evaluate((element) => {
+      const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent');
+      const swatch = document.createElement('span');
+      swatch.style.color = accent;
+      element.append(swatch);
+      const matches = getComputedStyle(element).outlineColor === getComputedStyle(swatch).color;
+      swatch.remove();
+      return matches;
+    });
+    expect(usesThemeAccent).toBe(true);
+  }
+
+  await expectSingleRing(caseClose);
   const projectStyle = await closeStyle(caseClose);
   expect(projectStyle.iconTransition).toBe('0.18s');
   await caseClose.click();
 
-  await page.getByRole('button', { name: 'Explore with AI' }).click();
+  await page.getByRole('button', { name: 'Explore with AI' }).press('Enter');
   const aiClose = page.getByRole('button', { name: 'Close AI workspace' });
-  await expect(aiClose).toBeFocused();
+  const currentTool = page.getByRole('button', { name: 'Ask AI', pressed: true });
+  expect(await selectedStyle(currentTool)).toEqual(caseSelection);
+
+  await expectSingleRing(aiClose);
   expect(await closeStyle(aiClose)).toEqual(projectStyle);
 
   await aiClose.hover();
@@ -315,12 +381,29 @@ test('popup close controls share their appearance and respect reduced motion', a
   await expect(icon).toHaveCSS('transform', 'matrix(0, 1, -1, 0, 0, 0)');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(icon).toHaveCSS('transform', 'none');
-  await page.getByRole('textbox', { name: 'Your query' }).fill('Backend engineering');
-  const ask = page.getByRole('button', { name: 'Ask assistant' });
-  await expect(ask).toBeEnabled();
-  expect(await actionStyle(ask)).toEqual(nextStyle);
+  await page.getByRole('button', { name: 'Role fit' }).click();
+  await page.getByRole('textbox', { name: 'Job description' }).fill('Backend engineering');
+  const assess = page.getByRole('button', { name: 'Assess requirements' });
+  await expect(assess).toBeEnabled();
+  await expect(assess).toHaveClass(/ai-send-button/);
   await aiClose.click();
   await expect(page.getByRole('dialog')).toBeHidden();
+  if (page.viewportSize()!.width >= 821) {
+    await page.getByRole('tab', { name: 'Experience' }).click();
+    await page.getByRole('button', { name: 'View detailed experience' }).press('Enter');
+    const detailsClose = page.getByRole('button', { name: 'Close details' });
+    await expectSingleRing(detailsClose);
+    await detailsClose.click();
+  }
+
+  await page.getByRole('button', { name: 'Switch to light theme' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await page.getByRole('button', { name: 'Explore with AI' }).press('Enter');
+  await expectSingleRing(aiClose);
+  await aiClose.click();
+  await page.getByRole('tab', { name: 'Projects' }).click();
+  await page.getByRole('button', { name: 'Explore case study' }).press('Enter');
+  await expectSingleRing(caseClose);
 });
 
 test('quota fallback shows portfolio evidence in chat and role fit', async ({ page }) => {
@@ -391,4 +474,326 @@ test('search results scroll between the fixed tool heading and composer', async 
   await lastResult.scrollIntoViewIfNeeded();
   await expect(lastResult).toBeInViewport();
   expect((await heading.boundingBox())!.y).toBe(beforeHeading!.y);
+});
+
+test('voice typing adds editable text and sends only on confirmation', async ({ page }) => {
+  await page.addInitScript(() => {
+    class MockSpeech {
+      onresult?: (event: object) => void;
+      onend?: () => void;
+      onerror?: (event: object) => void;
+      start() {
+        const data = document.documentElement.dataset;
+        data.speechStarts = String(Number(data.speechStarts ?? 0) + 1);
+        if (data.endSpeechEarly === 'true') {
+          delete data.endSpeechEarly;
+          setTimeout(() => this.onend?.(), 20);
+        }
+      }
+      stop() {
+        if (document.documentElement.dataset.silentDictation) {
+          this.onerror?.({ error: 'no-speech' });
+          this.onend?.();
+          return;
+        }
+        this.onresult?.({
+          resultIndex: 0,
+          results: [{ isFinal: true, 0: { transcript: 'about Emerson' } }],
+        });
+        this.onend?.();
+      }
+      abort() {
+        this.onend?.();
+      }
+    }
+    Object.defineProperty(window, 'SpeechRecognition', { value: MockSpeech });
+    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+      value: async () => ({
+        getTracks: () => [
+          {
+            stop: () => {
+              document.documentElement.dataset.micStopped = 'true';
+            },
+          },
+        ],
+      }),
+    });
+    class MockAudioContext {
+      state = 'running';
+      createAnalyser() {
+        return {
+          fftSize: 1024,
+          getFloatTimeDomainData(samples: Float32Array) {
+            samples.fill(Number(document.documentElement.dataset.micAmplitude ?? 0));
+          },
+        };
+      }
+      createMediaStreamSource() {
+        return { connect() {} };
+      }
+      async close() {
+        this.state = 'closed';
+      }
+    }
+    Object.defineProperty(window, 'AudioContext', { value: MockAudioContext });
+  });
+
+  const queries: string[] = [];
+  await page.route('**/api/ai', (route) => {
+    queries.push(route.request().postDataJSON().query);
+    return route.fulfill(stream({ delta: 'Emerson is documented.' }, { sources: [] }));
+  });
+
+  const dialog = await open(page);
+  const composer = dialog.getByRole('textbox', { name: 'Your query' });
+  await composer.fill('Tell me');
+  const microphone = dialog.getByRole('button', { name: 'Use voice typing' });
+  await expect(microphone).toHaveCSS('border-top-width', '0px');
+  await expect(microphone).toHaveCSS('border-radius', '50%');
+  await microphone.focus();
+  const ring = await microphone.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+  });
+  const micBounds = await microphone.boundingBox();
+  const sendBounds = await dialog.getByRole('button', { name: 'Ask assistant' }).boundingBox();
+  expect(sendBounds!.x - (micBounds!.x + micBounds!.width + ring)).toBeGreaterThanOrEqual(4);
+  const composerBounds = await dialog.locator('.ai-composer form').boundingBox();
+  expect(micBounds!.y - ring - composerBounds!.y).toBeGreaterThanOrEqual(3);
+  expect(
+    composerBounds!.y + composerBounds!.height - (micBounds!.y + micBounds!.height + ring)
+  ).toBeGreaterThanOrEqual(3);
+  await microphone.click();
+  await expect(dialog.locator('.ai-voice-status')).toBeEmpty();
+  await expect(dialog.getByRole('button', { name: 'Stop dictation' })).toHaveCSS(
+    'border-top-width',
+    '0px'
+  );
+  const waveform = dialog.locator('.ai-waveform');
+  await expect(waveform).toBeVisible();
+  const cancel = dialog.getByRole('button', { name: 'Cancel dictation' });
+  expect((await cancel.boundingBox())!.x).toBeLessThan((await waveform.boundingBox())!.x);
+  await cancel.hover();
+  await expect(dialog.locator('.ai-cancel-control .ai-voice-tooltip')).toBeVisible();
+  const strip = dialog.locator('form[data-recording]');
+  await expect(strip.getByRole('button', { name: 'Stop dictation' })).toBeVisible();
+  await expect(strip.locator('.ai-waveform')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+
+  await cancel.click();
+  await expect(composer).toHaveText('Tell me');
+  await expect(composer).toBeFocused();
+  await expect(page.locator('html')).toHaveAttribute('data-mic-stopped', 'true');
+  expect(queries).toEqual([]);
+  await page.evaluate(() => {
+    delete document.documentElement.dataset.micStopped;
+    document.documentElement.dataset.endSpeechEarly = 'true';
+  });
+  await microphone.click();
+  await expect(page.locator('html')).toHaveAttribute('data-speech-starts', '3');
+  await expect(dialog.getByRole('button', { name: 'Stop dictation' })).toBeVisible();
+  const newestBar = waveform.locator('span').last();
+  const barLevel = () => newestBar.evaluate((bar) => bar.style.getPropertyValue('--voice-level'));
+  await expect.poll(barLevel).toBe('0.000');
+  await page.evaluate(() => {
+    document.documentElement.dataset.micAmplitude = '0.2';
+  });
+  await expect.poll(async () => Number(await barLevel())).toBeGreaterThan(0.8);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(waveform.locator('.ai-waveform-track')).toHaveCSS('transform', 'none');
+  await expect(newestBar).toHaveCSS('height', '6px');
+  const stop = dialog.getByRole('button', { name: 'Stop dictation' });
+  await stop.hover();
+  await expect(
+    dialog.locator('.ai-voice-tooltip').filter({ hasText: 'Stop dictation' })
+  ).toHaveText('Stop dictation Esc');
+  await expect(
+    dialog.locator('.ai-voice-tooltip').filter({ hasText: 'Stop dictation' })
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
+  await expect(waveform).toHaveCount(0);
+  await expect(page.locator('html')).toHaveAttribute('data-mic-stopped', 'true');
+  await expect(composer).toHaveText('Tell me about Emerson');
+  await expect(dialog.locator('.ai-voice-status')).toBeEmpty();
+  await page.evaluate(() => {
+    document.documentElement.dataset.silentDictation = 'true';
+  });
+  await microphone.click();
+  await dialog.getByRole('button', { name: 'Stop dictation' }).click();
+  await expect(composer).toHaveText('Tell me about Emerson');
+  await expect(dialog.locator('.ai-voice-status')).toBeEmpty();
+
+  expect(queries).toEqual([]);
+  await composer.fill('Tell me about the Emerson project');
+  await composer.press('Enter');
+  await expect(dialog.getByText('Emerson is documented.')).toBeVisible();
+  expect(queries).toEqual(['Tell me about the Emerson project']);
+  for (const name of ['Role fit', 'Search']) {
+    await dialog.getByRole('button', { name, exact: true }).click();
+    const input = dialog.getByRole('textbox');
+    await input.fill('Existing draft');
+    await microphone.click();
+    await expect(waveform).toBeVisible();
+    await cancel.click();
+    await expect(input).toHaveText('Existing draft');
+  }
+});
+
+test('chat composer grows, scrolls at its cap and sends through the icon button', async ({
+  page,
+}) => {
+  await page.route('**/api/ai', (route) =>
+    route.fulfill(stream({ delta: 'Portfolio response.' }, { sources: [] }))
+  );
+  const dialog = await open(page);
+  const composer = dialog.getByRole('textbox', { name: 'Your query' });
+  const send = dialog.getByRole('button', { name: 'Ask assistant' });
+  await expect(composer).toHaveAttribute('contenteditable', 'true');
+  await expect(composer).toHaveCSS('text-align', 'start');
+  await expect(send).toHaveText('');
+  await expect(send.locator('svg')).toBeVisible();
+  const sendBox = await send.boundingBox();
+  const formBox = await dialog.locator('.ai-composer form').boundingBox();
+  expect(formBox!.x + formBox!.width - (sendBox!.x + sendBox!.width)).toBeCloseTo(11, 0);
+  const height = () => composer.evaluate((field) => field.clientHeight);
+  const initial = await height();
+  expect(initial).toBeLessThanOrEqual(39);
+  await composer.fill('First line\nSecond line\nThird line');
+  await expect.poll(height).toBeGreaterThan(initial);
+  await composer.fill(Array.from({ length: 16 }, (_, index) => `Line ${index + 1}`).join('\n'));
+  await expect
+    .poll(() => composer.evaluate((field) => field.scrollHeight - field.clientHeight))
+    .toBeGreaterThan(0);
+  await expect(composer).toHaveCSS('overflow-y', 'auto');
+  const capped = await height();
+  await composer.fill('One more line\n'.repeat(30));
+  await expect.poll(height).toBe(capped);
+  await send.click();
+  await expect(composer).toHaveText('');
+  await expect.poll(height).toBe(initial);
+  await expect(dialog.getByText('Portfolio response.')).toBeVisible();
+});
+
+test('role fit and search share the one-line composer and inline stop control', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const originalFetch = window.fetch;
+    window.fetch = (input, init) => {
+      if (input !== '/api/ai') return originalFetch(input, init);
+      return new Promise((_, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(init.signal?.reason), { once: true });
+      });
+    };
+  });
+  const dialog = await open(page);
+  for (const [toolName, action] of [
+    ['Role fit', 'Assess requirements'],
+    ['Search', 'Search portfolio'],
+  ]) {
+    await dialog.getByRole('button', { name: toolName, exact: true }).click();
+    const input = dialog.getByRole('textbox');
+    await expect(input).toBeVisible();
+    expect(await input.evaluate((field) => field.clientHeight)).toBeLessThanOrEqual(39);
+    await expect(input).toHaveCSS('text-align', 'start');
+    await input.fill('Backend engineering');
+    await expect(input).toHaveCSS('text-align', 'start');
+    await input.press('Shift+Enter');
+    await expect(input.locator('br')).not.toHaveCount(0);
+    const send = dialog.getByRole('button', { name: action });
+    await expect(send).toHaveText('');
+    await input.press('Enter');
+    const stop = dialog.getByRole('button', { name: 'Stop generation' });
+    await expect(stop).toHaveClass(/ai-send-button/);
+    await stop.click();
+    await expect(dialog.getByRole('status')).toHaveText('Request stopped.');
+    await expect(input).toHaveText('');
+    await expect(send).toBeVisible();
+  }
+});
+
+test('selected text is formatted in place and stays editable', async ({ page }) => {
+  await page.route('**/api/ai', (route) =>
+    route.fulfill(stream({ delta: 'Portfolio response.' }, { sources: [] }))
+  );
+  const dialog = await open(page);
+  const input = dialog.getByRole('textbox', { name: 'Your query' });
+  const toolbar = dialog.getByRole('group', { name: 'Selected text formatting' });
+  async function selectLine(text: string) {
+    await input.fill(text);
+    await input.press('ControlOrMeta+a');
+    await expect(toolbar).toBeVisible();
+  }
+
+  await selectLine('Emerson');
+  await toolbar.getByRole('button', { name: 'Bold' }).click();
+  await expect(input.locator('strong')).toHaveText('Emerson');
+  await expect(input).toHaveText('Emerson');
+  await expect(dialog.getByRole('button', { name: 'Edit draft' })).toHaveCount(0);
+  await toolbar.getByRole('button', { name: 'Italic' }).click();
+  await expect(input.locator('em')).toHaveText('Emerson');
+  await expect(input.locator('em')).toHaveCSS('font-style', 'italic');
+  await expect(input.locator('em')).toHaveCSS('font-synthesis-style', 'auto');
+  await expect(input.locator('strong')).toHaveText('Emerson');
+  await input.press('ArrowRight');
+  await input.press('!');
+  await expect(input).toHaveText('Emerson!');
+
+  const headingSizes: number[] = [];
+  for (const level of [1, 2, 3]) {
+    await selectLine('Emerson');
+    await toolbar
+      .getByRole('combobox', { name: 'Text style' })
+      .selectOption({ label: `Heading ${level}` });
+    const heading = input.getByRole('heading', { level });
+    await expect(heading).toBeVisible();
+    await expect(input.locator(':scope > *')).toHaveCount(1);
+    await input.press('ArrowRight');
+    await input.press('!');
+    await expect(heading).toHaveText('Emerson!');
+    await expect(input.locator(':scope > *')).toHaveCount(1);
+    headingSizes.push(
+      await heading.evaluate((element) => parseFloat(getComputedStyle(element).fontSize))
+    );
+    await input.press('ControlOrMeta+a');
+    await toolbar.getByRole('combobox', { name: 'Text style' }).selectOption({ label: 'Text' });
+    await expect(input.getByRole('heading')).toHaveCount(0);
+  }
+
+  expect(headingSizes[0]).toBeGreaterThan(headingSizes[1]);
+  expect(headingSizes[1]).toBeGreaterThan(headingSizes[2]);
+
+  for (const [style, tag] of [
+    ['Numbered list', 'ol'],
+    ['Bulleted list', 'ul'],
+  ]) {
+    await selectLine('Emerson');
+    await toolbar.getByRole('combobox', { name: 'Text style' }).selectOption({ label: style });
+    await expect(input.locator(`${tag} > li`)).toHaveText('Emerson');
+    await expect(input.locator(tag)).toHaveCSS(
+      'list-style-type',
+      tag === 'ol' ? 'decimal' : 'disc'
+    );
+    await toolbar.getByRole('combobox', { name: 'Text style' }).selectOption({ label: 'Text' });
+  }
+
+  await selectLine('Emerson');
+  await toolbar.getByRole('button', { name: 'Add link' }).click();
+  await toolbar.getByRole('textbox', { name: 'Link URL' }).fill('https://example.com');
+  await toolbar.getByRole('button', { name: 'Apply link' }).click();
+  await expect(input.getByRole('link', { name: 'Emerson' })).toHaveAttribute(
+    'href',
+    'https://example.com/'
+  );
+  await dialog.getByRole('button', { name: 'Role fit' }).click();
+  await dialog.getByRole('button', { name: 'Ask AI' }).click();
+  await selectLine('Emerson');
+  const bold = toolbar.getByRole('button', { name: 'Bold' });
+  await expect(bold).toHaveAttribute('aria-pressed', 'false');
+  await bold.click();
+  await expect(bold).toHaveAttribute('aria-pressed', 'true');
+  await expect(input.locator('strong')).toHaveText('Emerson');
+  await dialog.getByRole('button', { name: 'Ask assistant' }).click();
+  await expect(dialog.locator('.ai-question-format strong')).toHaveText('Emerson');
+  await expect(dialog.getByText('Portfolio response.')).toBeVisible();
 });
