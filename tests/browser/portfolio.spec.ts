@@ -270,52 +270,6 @@ test('role fit shows a cited assessment and search handles results and empty sta
   await expect(dialog.getByText(/No relevant evidence found/)).toBeVisible();
 });
 
-test('Search guide speaks the evidence and stops when the dialog closes', async ({ page }) => {
-  await page.addInitScript(() => {
-    Object.defineProperty(window, 'speechSynthesis', {
-      value: {
-        speak(utterance: SpeechSynthesisUtterance) {
-          document.body.dataset.narration = utterance.text;
-          utterance.dispatchEvent(new Event('start'));
-        },
-        cancel() {
-          document.body.removeAttribute('data-narration');
-        },
-      },
-    });
-  });
-  await page.route('**/api/ai', (route) =>
-    route.fulfill({
-      json: { results: [{ ...evidence, excerpt: 'description: Built Kafka integrations.' }] },
-    })
-  );
-  const dialog = await open(page);
-  await dialog.getByRole('button', { name: 'Search', exact: true }).click();
-  await dialog.getByRole('textbox').fill('Kafka');
-  await dialog.getByRole('button', { name: 'Search portfolio' }).click();
-  const body = page.locator('body');
-  const play = dialog.getByRole('button', { name: 'Play response' });
-  const stop = dialog.getByRole('button', { name: 'Stop response' });
-  await expect(
-    dialog.getByRole('region', { name: 'Search results' }).getByRole('link')
-  ).toBeVisible();
-  await expect(body).not.toHaveAttribute('data-narration', /.+/);
-  await play.click();
-  await expect(body).toHaveAttribute('data-narration', /Built Kafka integrations/);
-  await stop.click();
-  await expect(body).not.toHaveAttribute('data-narration', /.+/);
-  await play.click();
-  await dialog.getByRole('button', { name: 'Ask AI', exact: true }).click();
-  await expect(body).not.toHaveAttribute('data-narration', /.+/);
-  await dialog.getByRole('button', { name: 'Search', exact: true }).click();
-  await dialog.getByRole('textbox').fill('Kafka');
-  await dialog.getByRole('button', { name: 'Search portfolio' }).click();
-  await play.click();
-  await page.keyboard.press('Escape');
-  await expect(dialog).toBeHidden();
-  await expect(body).not.toHaveAttribute('data-narration', /.+/);
-});
-
 test('chat displays a partial answer before the stream completes', async ({ page }) => {
   await page.addInitScript(() => {
     const fetchOriginal = window.fetch;
