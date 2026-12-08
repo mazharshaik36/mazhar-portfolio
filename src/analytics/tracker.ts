@@ -6,11 +6,12 @@ import {
   ownerCookie,
   referrers,
   sessionIdleMs,
+  trackingAllowed,
   utmCampaigns,
   utmMedia,
   utmSources,
 } from '../../shared/analytics';
-import type { CapturedEvent, EventType, Project } from '../../shared/analytics';
+import type { CapturedEvent, EventType, Project, TrackingPolicy } from '../../shared/analytics';
 
 type Section = CapturedEvent['section'];
 type Attribution = {
@@ -32,13 +33,19 @@ const gpc = () =>
   (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl === true;
 function cookie(name: string) {
   try {
-    return document.cookie.split(';').some((entry) => entry.trim() === `${name}=yes`);
+    const entry = document.cookie
+      .split(';')
+      .find((value) => value.trimStart().startsWith(`${name}=`));
+    return entry?.trim().slice(name.length + 1) ?? '';
   } catch {
-    return false;
+    return 'unavailable';
   }
 }
 
 let initialized = false;
+let policy: TrackingPolicy | undefined;
+let requestedPolicy = false;
+let temporaryOptOut = false;
 let section: Section = 'overview';
 let project: Project | undefined;
 let previousSection: Section | undefined;
@@ -53,11 +60,35 @@ let scheduled: number | undefined;
 let inFlight: AbortController | undefined;
 const pending: Batch[] = [];
 
+const privacyListeners = new Set<() => void>();
+
 export function privacyChoice() {
-  if (gpc()) return 'gpc';
-  if (cookie(ownerCookie)) return 'owner';
-  if (cookie(consentCookie)) return 'enabled';
-  return 'disabled';
+  const preference = cookie(consentCookie);
+  if (
+    import.meta.env.DEV ||
+    navigator.webdriver ||
+    location.pathname !== '/' ||
+    gpc() ||
+    cookie(ownerCookie) === 'yes' ||
+    preference === 'unavailable' ||
+    policy === 'disabled' ||
+    policy === 'excluded'
+  )
+    return 'blocked';
+  if (temporaryOptOut || preference === 'no') return 'opted-out';
+  if (!policy) return 'checking';
+  return trackingAllowed(policy, preference) ? 'enabled' : 'consent-required';
+}
+
+export function subscribePrivacy(listener: () => void) {
+  privacyListeners.add(listener);
+  return () => {
+    privacyListeners.delete(listener);
+  };
+}
+
+function notifyPrivacy() {
+  for (const listener of privacyListeners) listener();
 }
 
 export function setPrivacyChoice(enabled: boolean) {
@@ -65,20 +96,51 @@ export function setPrivacyChoice(enabled: boolean) {
   try {
     document.cookie = `${consentCookie}=${enabled ? 'yes' : 'no'}; Path=/; Max-Age=31536000; SameSite=Strict${secure}`;
   } catch {
-    return privacyChoice();
+    // A browser that prevents saving the choice can still opt out for this page.
   }
-  if (enabled) activate();
+  temporaryOptOut = !enabled && cookie(consentCookie) !== 'no';
+  if (enabled) start();
   else stop();
-  return privacyChoice();
+  notifyPrivacy();
 }
 
 function allowed() {
-  return (
-    !import.meta.env.DEV &&
-    !navigator.webdriver &&
-    location.pathname === '/' &&
-    privacyChoice() === 'enabled'
-  );
+  return privacyChoice() === 'enabled';
+}
+
+async function checkPolicy(): Promise<TrackingPolicy> {
+  try {
+    const response = await fetch(`${analyticsApi}?action=policy`, {
+      credentials: 'same-origin',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(4500),
+    });
+    if (response.ok) {
+      const result = (await response.json()) as { policy?: TrackingPolicy } | null;
+      if (
+        result?.policy === 'default-on' ||
+        result?.policy === 'consent-required' ||
+        result?.policy === 'excluded'
+      )
+        return result.policy;
+    }
+  } catch {
+    // The portfolio works normally if the policy request fails.
+  }
+  return 'disabled';
+}
+
+function start() {
+  const choice = privacyChoice();
+  if (choice === 'enabled') activate();
+  else if (choice === 'checking' && !requestedPolicy) {
+    requestedPolicy = true;
+    void checkPolicy().then((result) => {
+      policy = result;
+      activate();
+      notifyPrivacy();
+    });
+  }
 }
 
 function known<T extends string>(values: readonly T[], candidate?: string | null) {
@@ -199,7 +261,8 @@ async function flush() {
 function enqueue(
   type: EventType,
   details: Pick<CapturedEvent, 'project' | 'seconds'> = {},
-  immediate = false
+  immediate = false,
+  eventSection = section
 ) {
   if (!visit) return;
   let batch = pending.at(-1);
@@ -208,7 +271,7 @@ function enqueue(
     batch = { visit, events: [] };
     pending.push(batch);
   }
-  batch.events.push({ id: crypto.randomUUID(), type, section, ...details });
+  batch.events.push({ id: crypto.randomUUID(), type, section: eventSection, ...details });
   if (immediate || batch.events.length >= maxBatch) schedule(0);
   else if (scheduled === undefined) schedule();
 }
@@ -233,6 +296,7 @@ function activate() {
   try {
     const now = Date.now();
     if (!visit || now - lastActivity >= sessionIdleMs) {
+      const entrySection = visit ? section : attribution.landing;
       const existing = readIdentity(sessionStorage, sessionKey, now, sessionIdleMs);
       const visitor = readIdentity(localStorage, visitorKey, now, 90 * dayMs);
       const savedAttribution = existing
@@ -248,8 +312,8 @@ function activate() {
       previousSection = undefined;
       previousProject = undefined;
       remainder = 0;
-      if (!existing) enqueue('session_started', {}, true);
-      enqueue('page_view', {}, true);
+      if (!existing) enqueue('session_started', {}, true, entrySection);
+      enqueue('page_view', {}, true, entrySection);
     }
     visibleSince = performance.now();
     viewLocation();
@@ -334,18 +398,20 @@ export function updateAnalyticsLocation(nextSection: Section, nextProject?: Proj
     initialized = true;
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
-        if (allowed()) activate();
-        else if (visit) stop();
+        if (!allowed() && visit) stop();
+        start();
+        notifyPrivacy();
       } else pause();
     });
     window.addEventListener('pagehide', flushOnExit);
-    window.addEventListener('pageshow', activate);
+    window.addEventListener('pageshow', start);
     window.addEventListener('storage', () => {
       if (!allowed() && visit) stop();
+      notifyPrivacy();
     });
     document.addEventListener('click', trackLink);
     document.addEventListener('auxclick', trackLink);
-    activate();
+    start();
   }
   if (visibleSince !== undefined && allowed()) viewLocation();
 }

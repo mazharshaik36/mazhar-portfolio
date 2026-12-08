@@ -1,12 +1,19 @@
 import { isIP } from 'node:net';
-import { analyticsFavicon, analyticsPath, analyticsTitle, dayMs } from '../../shared/analytics.ts';
+import {
+  analyticsFavicon,
+  analyticsPath,
+  analyticsTitle,
+  consentCookie,
+  dayMs,
+  trackingAllowed,
+} from '../../shared/analytics.ts';
+import type { TrackingPolicy } from '../../shared/analytics.ts';
 import {
   adminCookie,
   authSeconds,
   checkSession,
   cookieValue,
   digest,
-  hasConsent,
   issueSession,
   ownerExcluded,
   ownerPreference,
@@ -21,6 +28,7 @@ import {
   parseFilters,
   readBody,
   trafficSource,
+  visitorCountry,
 } from './input.ts';
 import { validPasswordHash, verifyPassword } from './password.ts';
 import { activityPage, csv, summarize } from './report.ts';
@@ -153,10 +161,37 @@ export function analyticsConfig(env: NodeJS.ProcessEnv): Configuration {
     enabled:
       env.VERCEL === '1' &&
       env.VERCEL_ENV === 'production' &&
-      env.ANALYTICS_ENABLED === 'true' &&
+      env.ANALYTICS_ENABLED?.trim().toLowerCase() !== 'false' &&
       Boolean(env.UPSTASH_REDIS_REST_URL && env.UPSTASH_REDIS_REST_TOKEN),
     retentionDays,
   };
+}
+
+const defaultOnCountries = new Set(['AU', 'NZ', 'US']);
+// India's DPDP consent provisions take effect 18 months after the 13 Nov 2025 Gazette.
+const indiaConsentStarts = Date.parse('2027-05-13T00:00:00+05:30');
+
+function trackingPolicy(
+  request: Request,
+  enabled: boolean,
+  deployed: boolean,
+  admin: boolean,
+  now: number
+): TrackingPolicy {
+  if (!enabled) return 'disabled';
+  if (
+    admin ||
+    ownerExcluded(request) ||
+    request.headers.get('sec-gpc') === '1' ||
+    isRobot(request)
+  ) {
+    return 'excluded';
+  }
+  const country = visitorCountry(request, deployed);
+  return country &&
+    (defaultOnCountries.has(country) || (country === 'IN' && now < indiaConsentStarts))
+    ? 'default-on'
+    : 'consent-required';
 }
 
 export function analyticsHandler({
@@ -196,16 +231,16 @@ export function analyticsHandler({
     const rateAddress = address && isIP(address) ? address : 'unknown';
     const signal = AbortSignal.any([request.signal, AbortSignal.timeout(20_000)]);
     try {
-      if (action === 'track') {
-        if (
-          !config.enabled ||
-          !configured ||
-          sessionKey ||
-          !hasConsent(request) ||
-          isRobot(request)
-        ) {
-          return reply(null, 204);
-        }
+      if (action === 'policy' || action === 'track') {
+        const policy = trackingPolicy(
+          request,
+          config.enabled && configured,
+          config.deployed,
+          Boolean(sessionKey),
+          now
+        );
+        if (action === 'policy') return json({ policy });
+        if (!trackingAllowed(policy, cookieValue(request, consentCookie))) return reply(null, 204);
         const parsed = batchSchema.safeParse(await jsonBody(request, 8192));
         if (!parsed.success) return error('Invalid analytics event.', 400);
         const { events, visitor, session, landing, referrer, utmSource, utmMedium, utmCampaign } =

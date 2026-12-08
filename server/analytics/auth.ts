@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { consentCookie, ownerCookie } from '../../shared/analytics.ts';
+import { ownerCookie } from '../../shared/analytics.ts';
 
 export const authSeconds = 8 * 60 * 60;
 export const sessionCookie = 'portfolio_analytics_admin';
@@ -52,14 +52,6 @@ export function ownerPreference(excluded: boolean, secure: boolean) {
 
 export function ownerExcluded(request: Request) {
   return cookieValue(request, ownerCookie) === 'yes';
-}
-
-export function hasConsent(request: Request) {
-  return (
-    request.headers.get('sec-gpc') !== '1' &&
-    cookieValue(request, consentCookie) === 'yes' &&
-    !ownerExcluded(request)
-  );
 }
 
 export function sameOrigin(request: Request) {

@@ -1,34 +1,31 @@
-import { useState } from 'react';
-import { privacyChoice, setPrivacyChoice } from './tracker';
+import { useSyncExternalStore } from 'react';
+import { privacyChoice, setPrivacyChoice, subscribePrivacy } from './tracker';
 import './privacy.css';
 
 export default function PrivacyControls() {
-  const [choice, setChoice] = useState(privacyChoice);
-  const blocked = choice === 'gpc' || choice === 'owner';
+  const choice = useSyncExternalStore(subscribePrivacy, privacyChoice);
 
   return (
-    <details className="portfolio-privacy" onToggle={() => setChoice(privacyChoice())}>
-      <summary>Analytics privacy</summary>
+    <details className="portfolio-privacy">
+      <summary>Privacy</summary>
       <p>
-        If you opt in, this portfolio uses random browser and session IDs, visit times, approximate
-        city, region and country, browser and device categories, referring platforms, approved
-        campaign labels and feature interactions. This helps me understand how visitors use the
-        portfolio.
+        This portfolio uses first-party analytics to understand how visitors use the site. It starts
+        in eligible regions automatically. In other regions you can choose to allow it below.
       </p>
       <p>
-        Analytics records are retained for up to 90 days. Analytics excludes IP addresses, AI
-        messages, search text and contact details. You can stop future tracking and clear the
-        browser’s analytics IDs at any time.
+        Analytics uses random browser and session IDs, visit times, approximate city, region and
+        country, browser and device categories, referring platforms, approved campaign labels and
+        feature interactions. Records are kept for up to 90 days. Turning analytics off stops future
+        tracking and clears the browser’s analytics IDs. Global Privacy Control is also respected.
       </p>
-      <p role="status">
-        {choice === 'gpc' && 'Tracking is off because Global Privacy Control is enabled.'}
-        {choice === 'owner' && 'This browser is excluded from tracking.'}
-        {choice === 'enabled' && 'You have opted in to analytics.'}
-        {choice === 'disabled' && 'Tracking is off.'}
-      </p>
-      {!blocked && (
-        <button type="button" onClick={() => setChoice(setPrivacyChoice(choice !== 'enabled'))}>
-          {choice === 'enabled' ? 'Turn off analytics' : 'Allow analytics'}
+      {(choice === 'enabled' || choice === 'consent-required') && (
+        <button type="button" onClick={() => setPrivacyChoice(false)}>
+          Turn off analytics
+        </button>
+      )}
+      {(choice === 'opted-out' || choice === 'consent-required') && (
+        <button type="button" onClick={() => setPrivacyChoice(true)}>
+          Allow analytics
         </button>
       )}
     </details>

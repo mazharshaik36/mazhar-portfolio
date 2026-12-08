@@ -4,6 +4,14 @@ export const analyticsFavicon = '/analytics-favicon.svg';
 export const analyticsTitle = 'Portfolio Analytics | Mazhar Shaik';
 export const consentCookie = 'portfolio_analytics_consent';
 export const ownerCookie = 'portfolio_analytics_excluded';
+export type TrackingPolicy = 'default-on' | 'consent-required' | 'disabled' | 'excluded';
+
+export function trackingAllowed(policy: TrackingPolicy | undefined, preference: string) {
+  return (
+    (policy === 'default-on' || policy === 'consent-required') &&
+    (preference === 'yes' || (preference === '' && policy === 'default-on'))
+  );
+}
 export const maxBatch = 12;
 export const dayMs = 86_400_000;
 export const sessionIdleMs = 30 * 60_000;

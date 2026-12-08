@@ -2,14 +2,14 @@
 
 ## Data flow
 
-The public portfolio starts with collection off. A visitor can opt in through **Analytics privacy** in the
-footer. On opt-in, the browser generates random visitor and tab-session IDs and immediately sends the
-initial page, session and section events together. It sends subsequent activity in small batches, retries
-transient errors once with the same event IDs, and attempts to flush pending events when the page closes.
-The portfolio continues if tracking, browser storage, or Redis is unavailable.
+On the initial portfolio load, the browser asynchronously requests its collection policy. For an
+eligible browser, it generates random visitor and tab-session IDs and sends the initial page, session
+and section events together. Subsequent activity uses small batches, with one retry using the same
+event IDs for transient errors. The portfolio continues if policy lookup, tracking, browser storage or
+Redis is unavailable.
 
-The Vercel handler requires an exact same-origin POST, consent, an allowed request shape and a supported
-event type. It classifies a coarse device, operating system and browser from the user agent and uses
+The Vercel handler independently checks the collection policy and saved choice before accepting a
+same-origin POST. It validates the request shape and supported event type. It classifies a coarse device, operating system and browser from the user agent and uses
 Vercel’s approximate city, country and region metadata. The function records UTC milliseconds when it
 receives the request. The dashboard and CSV use `Asia/Kolkata` for the displayed date and time, including
 seconds. The CSV also includes the original UTC timestamp. Events in one batch share the server receipt
@@ -58,16 +58,17 @@ session the function serves the shell that loads the separate dashboard bundle. 
 visit receives the sign-in form. The sign-in form posts to the same page. The following actions share
 the `/api/analytics?action=…` function.
 
-| Method and action | Access and response                                                                                                                                                                                                                                                |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `POST track`      | Same-origin collection for opted-in browsers. Validates an 8 KB JSON batch with up to 12 events. Returns 204 for collection, no consent, bots, excluded browsers, or disabled collection. Returns 429 on capacity/rate limits and 503 when storage is unavailable. |
-| `POST login`      | Same-origin password verification. The JSON response sets an expiring admin cookie. The form equivalent redirects to the dashboard on success.                                                                                                                     |
-| `GET summary`     | Authenticated overview, facets and charts.                                                                                                                                                                                                                         |
-| `GET events`      | Authenticated timeline, 40 events per page. A session ID switches to the chronological retained journey for that session.                                                                                                                                          |
-| `GET export`      | Authenticated CSV with cursor and snapshot headers. Fields are quoted and formula-leading values are escaped.                                                                                                                                                      |
-| `POST preference` | Sets or clears the authenticated owner’s browser exclusion cookie.                                                                                                                                                                                                 |
-| `POST logout`     | Revokes the server session and expires the cookie.                                                                                                                                                                                                                 |
-| `POST probe`      | Authenticated, same-origin synthetic page view. It writes and reads an isolated `portfolio-analytics-probe-v1:` namespace whose records expire in 60 seconds. It leaves visitor reports untouched.                                                                 |
+| Method and action | Access and response                                                                                                                                                                                                    |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET policy`      | Public, no-store eligibility check before the browser creates analytics IDs. Returns only the current collection policy and uses no Redis commands.                                                                    |
+| `POST track`      | Same-origin collection for eligible browsers. Validates an 8 KB JSON batch with up to 12 events. Returns 204 for collection or an ineligible request, 429 on capacity/rate limits and 503 when storage is unavailable. |
+| `POST login`      | Same-origin password verification. The JSON response sets an expiring admin cookie. The form equivalent redirects to the dashboard on success.                                                                         |
+| `GET summary`     | Authenticated overview, facets and charts.                                                                                                                                                                             |
+| `GET events`      | Authenticated timeline, 40 events per page. A session ID switches to the chronological retained journey for that session.                                                                                              |
+| `GET export`      | Authenticated CSV with cursor and snapshot headers. Fields are quoted and formula-leading values are escaped.                                                                                                          |
+| `POST preference` | Sets or clears the authenticated owner’s browser exclusion cookie.                                                                                                                                                     |
+| `POST logout`     | Revokes the server session and expires the cookie.                                                                                                                                                                     |
+| `POST probe`      | Authenticated, same-origin synthetic page view. It writes and reads an isolated `portfolio-analytics-probe-v1:` namespace whose records expire in 60 seconds. It leaves visitor reports untouched.                     |
 
 Login uses asynchronous Node scrypt with a random salt and constant-time verification. Redis limits
 login to six attempts per client and 30 globally per 15-minute window. Login creates an eight-hour
@@ -80,17 +81,17 @@ protects against spreadsheet formula injection. [Vercel cache-control documentat
 
 ## Configuration and deployment
 
-| Variable                                             | Value                                                                                                                       |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Existing server-side Upstash settings.                                                                                      |
-| `ANALYTICS_ADMIN_PASSWORD_HASH`                      | Generated scrypt verifier. Set as a Vercel production secret.                                                               |
-| `ANALYTICS_SESSION_SECRET`                           | Generated 32-byte secret, encoded as 64 lowercase hex characters. Set as a Vercel production secret.                        |
-| `ANALYTICS_RETENTION_DAYS`                           | Integer from 1 to 90. Default 90.                                                                                           |
-| `ANALYTICS_ENABLED`                                  | Set to `true` to enable collection on Vercel production. The dashboard can still read retained data when collection is off. |
+| Variable                                             | Value                                                                                                                     |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Existing server-side Upstash settings.                                                                                    |
+| `ANALYTICS_ADMIN_PASSWORD_HASH`                      | Generated scrypt verifier. Set as a Vercel production secret.                                                             |
+| `ANALYTICS_SESSION_SECRET`                           | Generated 32-byte secret, encoded as 64 lowercase hex characters. Set as a Vercel production secret.                      |
+| `ANALYTICS_RETENTION_DAYS`                           | Integer from 1 to 90. Default 90.                                                                                         |
+| `ANALYTICS_ENABLED`                                  | Defaults to enabled on Vercel production. Set to `false` to pause collection. The dashboard can still read retained data. |
 
 1. Run `npm run analytics:credentials` in a private terminal and save the generated password in a
    password manager. Configure the hash and secret using Vercel’s production Secret settings.
-2. Confirm the linked project has the Upstash settings. Set the desired retention and enable collection.
+2. Confirm the linked project has the Upstash settings. Set the desired retention.
 3. Deploy `main` and open `/admin/analytics`. Sign in with the generated password. If desired,
    choose **Exclude this browser** to persist the exclusion after sign-out.
 4. Verify that a request without a session receives 401 from the read APIs. An authenticated
@@ -117,11 +118,19 @@ additionally checks Upstash itself.
 
 ## Privacy controls
 
-Collection requires opt-in, respects Global Privacy Control in the browser and HTTP header, and stops
-for browsers that opt out. Opt-out clears local analytics IDs and stops pending sends where possible.
-Previously accepted activity expires on schedule. The owner setting is browser-specific and persists
-for one year. Signed-in sessions are excluded even without the persistent setting. Re-enabling a browser
-removes its owner exclusion. A visitor opt-in is still required.
+The portfolio footer has a collapsed **Privacy** disclosure with consent and opt-out controls. The
+browser uses the existing choice cookie to preserve opt-ins and opt-outs. Turning analytics off clears
+the browser IDs and stops pending sends where possible. Previously accepted activity expires on
+schedule. Global Privacy Control, signed-in admin sessions, and browser-specific owner exclusion
+override eligibility. The owner preference lasts one year.
+
+Automatic collection is limited to trusted Vercel country codes for Australia, New Zealand and the
+United States, plus India until 13 May 2027 at midnight IST. India switches to prior consent at the
+scheduled start of the DPDP Act’s consent provisions. Other locations and requests with unavailable
+or untrusted country metadata require the visitor to choose **Allow analytics**. The policy is a
+conservative allowlist for this first-party portfolio and should be reviewed as requirements change.
+[Vercel country metadata](https://vercel.com/docs/headers/request-headers) ·
+[India DPDP commencement notification](https://www.meity.gov.in/static/uploads/2025/11/c56ceae6c383460ca69577428d36828b.pdf#page=2)
 
 The browser stores a random visitor ID for up to 90 days after activity and a random tab-session ID.
 A session continues through reloads and ends after 30 minutes inactive in that tab. The request contains

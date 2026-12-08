@@ -88,9 +88,10 @@ Use **Exclude this browser** to keep this browser excluded after signing out.
 
 Run `npm run analytics:credentials` in a private terminal to generate a password, password hash and session secret.
 Store the password in a password manager. Set `ANALYTICS_ADMIN_PASSWORD_HASH` and `ANALYTICS_SESSION_SECRET`
-as production secrets in Vercel, then set `ANALYTICS_ENABLED=true` and redeploy. Analytics reuses the
-existing Upstash variables. Retention defaults to 90 days and can be set with `ANALYTICS_RETENTION_DAYS`.
-Visitors choose whether to participate via **Analytics privacy** in the portfolio footer.
+as production secrets in Vercel, then redeploy. Analytics reuses the existing Upstash variables and is
+enabled by default in production. Set `ANALYTICS_ENABLED=false` to pause collection. Retention defaults
+to 90 days. The public footer’s **Privacy** disclosure offers an opt-out and lets visitors in regions
+that require consent choose **Allow analytics**.
 
 See the architecture documentation for local tests, metrics, privacy, limits and rollback.
 [Analytics architecture](docs/ANALYTICS_ARCHITECTURE.md)

@@ -406,3 +406,98 @@ test('returns a private generic failure when Redis is unavailable', async () => 
   assert.doesNotMatch(await response.text(), /redis-secret-value/);
   assert.match(response.headers.get('cache-control'), /no-store/);
 });
+
+test('production defaults on and an explicit false, previews and missing Redis settings disable collection', () => {
+  const env = {
+    VERCEL: '1',
+    VERCEL_ENV: 'production',
+    UPSTASH_REDIS_REST_URL: 'https://redis.example.test',
+    UPSTASH_REDIS_REST_TOKEN: 'fixture-token',
+  };
+  for (const value of [undefined, '', 'true', '1']) {
+    assert.equal(analyticsConfig({ ...env, ANALYTICS_ENABLED: value }).enabled, true);
+  }
+  assert.equal(analyticsConfig({ ...env, ANALYTICS_ENABLED: 'false' }).enabled, false);
+  assert.equal(analyticsConfig({ ...env, ANALYTICS_ENABLED: ' FALSE ' }).enabled, false);
+  assert.equal(analyticsConfig({ ...env, VERCEL_ENV: 'preview' }).enabled, false);
+  assert.equal(analyticsConfig({ ...env, VERCEL: undefined }).enabled, false);
+  assert.equal(analyticsConfig({ ...env, UPSTASH_REDIS_REST_TOKEN: undefined }).enabled, false);
+});
+
+test('the public policy and ingestion enforce region rules, saved preferences, GPC and owner/admin exclusions', async () => {
+  const { call, store } = setup({ config: { ...fixtureConfig, deployed: true } });
+  const geo = (country) => ({ 'x-vercel-ip-country': country });
+  async function policy(headers = {}, cookie) {
+    const response = await call('policy', { headers, cookie });
+    assert.match(response.headers.get('cache-control'), /no-store/);
+    return (await response.json()).policy;
+  }
+
+  for (const country of ['AU', 'IN', 'NZ', 'US'])
+    assert.equal(await policy(geo(country)), 'default-on');
+  for (const country of ['DE', 'GB', 'CA', 'XX', 'us']) {
+    assert.equal(await policy(geo(country)), 'consent-required');
+  }
+  assert.equal(await policy(), 'consent-required');
+  assert.equal(await policy({ ...geo('US'), 'sec-gpc': '1' }), 'excluded');
+  assert.equal(await policy({ ...geo('US'), 'user-agent': 'Googlebot' }), 'excluded');
+  assert.equal(await policy(geo('US'), 'portfolio_analytics_excluded=yes'), 'excluded');
+  const admin = (await signIn(call)).split(';')[0];
+  assert.equal(await policy(geo('US'), admin), 'excluded');
+
+  const body = payload();
+  for (const options of [
+    {},
+    { headers: geo('DE') },
+    { headers: geo('US'), cookie: 'portfolio_analytics_consent=no' },
+    { headers: { ...geo('US'), 'sec-gpc': '1' }, cookie: 'portfolio_analytics_consent=yes' },
+    { headers: geo('US'), cookie: 'portfolio_analytics_excluded=yes' },
+    { headers: geo('US'), cookie: admin },
+  ])
+    assert.equal((await call('track', { method: 'POST', body, ...options })).status, 204);
+  assert.equal(store.records.size, 0);
+
+  for (let i = 0; i < 2; i++) {
+    assert.equal((await call('track', { method: 'POST', body, headers: geo('US') })).status, 204);
+  }
+  assert.equal(store.records.size, 1);
+  body.events[0].id = id(2);
+  assert.equal(
+    (
+      await call('track', {
+        method: 'POST',
+        body,
+        headers: geo('DE'),
+        cookie: 'portfolio_analytics_consent=yes',
+      })
+    ).status,
+    204
+  );
+  assert.equal(store.records.size, 2);
+
+  const disabled = setup({ config: { ...fixtureConfig, deployed: true, enabled: false } });
+  assert.deepEqual(await (await disabled.call('policy', { headers: geo('US') })).json(), {
+    policy: 'disabled',
+  });
+  await disabled.call('track', {
+    method: 'POST',
+    body,
+    headers: geo('US'),
+    cookie: 'portfolio_analytics_consent=yes',
+  });
+  assert.equal(disabled.store.records.size, 0);
+  assert.deepEqual(await (await setup().call('policy', { headers: geo('US') })).json(), {
+    policy: 'consent-required',
+  });
+});
+
+test('India switches to prior consent at the consent provisions’ scheduled commencement', async () => {
+  let now = Date.parse('2027-05-13T00:00:00+05:30') - 1;
+  const { call } = setup({ config: { ...fixtureConfig, deployed: true }, now: () => now });
+  const headers = { 'x-vercel-ip-country': 'IN' };
+  assert.deepEqual(await (await call('policy', { headers })).json(), { policy: 'default-on' });
+  now++;
+  assert.deepEqual(await (await call('policy', { headers })).json(), {
+    policy: 'consent-required',
+  });
+});

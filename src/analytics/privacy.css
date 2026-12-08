@@ -24,3 +24,7 @@
   border-radius: 0.55rem;
   cursor: pointer;
 }
+
+.portfolio-privacy button + button {
+  margin-inline-start: 0.5em;
+}

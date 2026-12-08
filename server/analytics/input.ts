@@ -118,11 +118,15 @@ function locationText(raw: string | null) {
   }
 }
 
+export function visitorCountry(request: Request, trusted: boolean) {
+  const code = trusted ? request.headers.get('x-vercel-ip-country') : null;
+  return code && /^[A-Z]{2}$/.test(code) ? code : undefined;
+}
+
 export function geolocation(request: Request, trusted: boolean) {
   if (!trusted) return {};
-  const code = request.headers.get('x-vercel-ip-country') ?? '';
   return {
-    country: /^[A-Z]{2}$/.test(code) ? code : undefined,
+    country: visitorCountry(request, trusted),
     city: locationText(request.headers.get('x-vercel-ip-city')),
     region: locationText(request.headers.get('x-vercel-ip-country-region')),
   };

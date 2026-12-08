@@ -98,8 +98,9 @@ test('server sign-in guards dashboard and APIs; dashboard supports IST, session 
   await expectPortfolioBranding(page);
 });
 
-test('portfolio sends one consented visit, tracks sections and excludes opted-out and GPC browsers', async ({
+test('eligible visits start once in the background and preserve opt-out and GPC', async ({
   page,
+  context,
 }) => {
   const batches: {
     visitor: string;
@@ -107,19 +108,28 @@ test('portfolio sends one consented visit, tracks sections and excludes opted-ou
     events: { id: string; type: string; section: string }[];
   }[] = [];
   await page.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { value: false }));
+  await page.route('**/api/analytics?action=policy', (route) =>
+    route.fulfill({ json: { policy: 'default-on' } })
+  );
   await page.route('**/api/analytics?action=track', async (route) => {
     batches.push(route.request().postDataJSON());
     await route.fulfill({ status: 204 });
   });
   await page.goto('/?utm_source=linkedin&utm_campaign=ignore-person@example.com');
   await expect(page.getByRole('button', { name: 'Explore with AI' })).toBeVisible();
-  expect(batches).toHaveLength(0);
-  await page.getByText('Analytics privacy', { exact: true }).click();
-  await page.getByRole('button', { name: 'Allow analytics' }).click();
+  const privacy = page.locator('details.portfolio-privacy');
+  await expect(privacy).not.toHaveAttribute('open');
+  await expect(privacy.getByText('Privacy', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Allow analytics' })).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('a[href*="/admin/analytics"]')).toHaveCount(0);
   await expect
     .poll(() => batches.flatMap(({ events }) => events.map(({ type }) => type)))
     .toEqual(['session_started', 'page_view', 'section_viewed']);
   expect(JSON.stringify(batches)).not.toContain('ignore-person');
+  expect((await context.cookies()).some(({ name }) => name === 'portfolio_analytics_consent')).toBe(
+    false
+  );
   const first = batches[0];
   await page.getByRole('tab', { name: 'Projects', exact: true }).click();
   await expect
@@ -136,18 +146,26 @@ test('portfolio sends one consented visit, tracks sections and excludes opted-ou
   expect(
     batches.flatMap(({ events }) => events).filter(({ type }) => type === 'session_started')
   ).toHaveLength(1);
-  await page.getByText('Analytics privacy', { exact: true }).click();
+  await page.getByText('Privacy', { exact: true }).click();
   await page.getByRole('button', { name: 'Turn off analytics' }).click();
+  expect(
+    batches.flatMap(({ events }) => events).filter(({ type }) => type === 'page_view')
+  ).toHaveLength(2);
   expect(await page.evaluate(() => localStorage.getItem('portfolio.analytics.visitor'))).toBeNull();
   const optOutCount = batches.length;
+  await page.reload();
+  await page.getByText('Privacy', { exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Allow analytics' })).toBeVisible();
+  expect(
+    (await context.cookies()).find(({ name }) => name === 'portfolio_analytics_consent')?.value
+  ).toBe('no');
+  expect(batches).toHaveLength(optOutCount);
   await page.addInitScript(() =>
     Object.defineProperty(navigator, 'globalPrivacyControl', { value: true })
   );
   await page.reload();
-  await page.getByText('Analytics privacy', { exact: true }).click();
-  await expect(
-    page.getByText('Tracking is off because Global Privacy Control is enabled.')
-  ).toBeVisible();
+  await page.getByText('Privacy', { exact: true }).click();
+  await expect(privacy.getByRole('status')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Allow analytics' })).toHaveCount(0);
   expect(batches).toHaveLength(optOutCount);
 });
@@ -156,6 +174,9 @@ test('engagement counts visible time and ignores an inactive tab', async ({ page
   const updates: number[] = [];
   await page.clock.install();
   await page.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { value: false }));
+  await page.route('**/api/analytics?action=policy', (route) =>
+    route.fulfill({ json: { policy: 'default-on' } })
+  );
   await page.route('**/api/analytics?action=track', async (route) => {
     const payload = route.request().postDataJSON() as {
       events: { type: string; seconds?: number }[];
@@ -165,8 +186,9 @@ test('engagement counts visible time and ignores an inactive tab', async ({ page
     await route.fulfill({ status: 204 });
   });
   await page.goto('/');
-  await page.getByText('Analytics privacy', { exact: true }).click();
-  await page.getByRole('button', { name: 'Allow analytics' }).click();
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('portfolio.analytics.visitor')))
+    .not.toBeNull();
   await page.clock.fastForward(64_000);
   await page.clock.runFor(2_000);
   await expect.poll(() => updates.length).toBeGreaterThan(0);
@@ -180,4 +202,68 @@ test('engagement counts visible time and ignores an inactive tab', async ({ page
   const count = updates.length;
   await page.clock.fastForward(120_000);
   expect(updates).toHaveLength(count);
+});
+
+test('prior consent stays inside Privacy and a saved opt-in applies on reload', async ({
+  page,
+}) => {
+  const pageViews: string[] = [];
+  await page.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { value: false }));
+  await page.route('**/api/analytics?action=policy', (route) =>
+    route.fulfill({ json: { policy: 'consent-required' } })
+  );
+  await page.route('**/api/analytics?action=track', async (route) => {
+    const payload = route.request().postDataJSON() as {
+      events: { type: string; section: string }[];
+    };
+    pageViews.push(
+      ...payload.events.filter(({ type }) => type === 'page_view').map(({ section }) => section)
+    );
+    await route.fulfill({ status: 204 });
+  });
+  await page.goto('/#projects');
+  const privacy = page.locator('details.portfolio-privacy');
+  await expect(privacy).not.toHaveAttribute('open');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByText('Privacy', { exact: true }).click();
+  const allow = page.getByRole('button', { name: 'Allow analytics' });
+  await expect(allow).toBeVisible();
+  expect(pageViews).toEqual([]);
+  expect(await page.evaluate(() => localStorage.getItem('portfolio.analytics.visitor'))).toBeNull();
+  await allow.click();
+  await expect.poll(() => pageViews).toEqual(['projects']);
+  await expect(privacy.getByRole('status')).toHaveCount(0);
+  await page.reload();
+  await expect.poll(() => pageViews).toEqual(['projects', 'projects']);
+});
+
+test('automation, disabled collection and owner exclusion stay silent', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  let requests = 0;
+  await page.route('**/api/analytics?action=*', async (route) => {
+    requests++;
+    await route.continue();
+  });
+  await page.goto('/');
+  await page.getByText('Privacy', { exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Allow analytics' })).toHaveCount(0);
+  expect(requests).toBe(0);
+
+  await page.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { value: false }));
+  const disabledPolicy = page.waitForResponse('**/api/analytics?action=policy');
+  await page.reload();
+  expect(await (await disabledPolicy).json()).toEqual({ policy: 'disabled' });
+  await page.getByText('Privacy', { exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Allow analytics' })).toHaveCount(0);
+  expect(requests).toBe(1);
+  expect(await page.evaluate(() => localStorage.getItem('portfolio.analytics.visitor'))).toBeNull();
+
+  await context.addCookies([{ name: 'portfolio_analytics_excluded', value: 'yes', url: baseURL! }]);
+  await page.reload();
+  await page.getByText('Privacy', { exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Turn off analytics' })).toHaveCount(0);
+  expect(requests).toBe(1);
 });
