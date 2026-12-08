@@ -9,6 +9,7 @@ import { usePortfolioEditor } from './usePortfolioEditor';
 import {
   queryLimits,
   readFrames,
+  stripEvidenceMarkers,
   type AIResponse,
   type ChatEvent,
   type Mode,
@@ -68,37 +69,15 @@ function EvidenceLinks({ items, onNavigate }: { items: Evidence[]; onNavigate: (
   ));
 }
 
-function Answer({
-  answer,
-  sources,
-  onNavigate,
-}: {
-  answer: string;
-  sources: Evidence[];
-  onNavigate: () => void;
-}) {
-  const indexed = new Map(sources.map((item, index) => [item.id, { index, href: item.href }]));
-  const markdown = answer.replace(/\[([\w-]+)\](?![([])/g, (literal, id: string) => {
-    const citation = indexed.get(id);
-    return citation ? `[Evidence ${citation.index + 1}](${citation.href})` : literal;
-  });
+function Answer({ answer }: { answer: string }) {
   return (
     <div className="ai-markdown">
       <ReactMarkdown
         skipHtml
         disallowedElements={['img']}
-        components={{
-          a: ({ href, children }) =>
-            sources.some((item) => item.href === href) ? (
-              <a href={href} onClick={onNavigate}>
-                {children}
-              </a>
-            ) : (
-              <span>{children}</span>
-            ),
-        }}
+        components={{ a: ({ children }) => <span>{children}</span> }}
       >
-        {markdown}
+        {answer}
       </ReactMarkdown>
     </div>
   );
@@ -284,10 +263,12 @@ export default function AIPortfolio({ open, onClose }: { open: boolean; onClose:
           }
           if ('delta' in event) {
             answer += event.delta;
-            setPending({ question: next.query, answer, sources: [] });
+            const visibleAnswer = stripEvidenceMarkers(answer.replace(/\[[^\]\n]*$/, ''));
+            setPending({ question: next.query, answer: visibleAnswer, sources: [] });
           }
         }
-        if (!sources || !answer.trim()) throw new Error('The response was interrupted.');
+        answer = stripEvidenceMarkers(answer).trim();
+        if (!sources || !answer) throw new Error('The response was interrupted.');
         if (active.current !== controller) return;
         setConversation([...next.prior, { question: next.query, answer, sources, related }]);
         setNotice('Answer ready.');
@@ -418,7 +399,7 @@ export default function AIPortfolio({ open, onClose }: { open: boolean; onClose:
                 ) : (
                   <h4>{item.question}</h4>
                 )}
-                <Answer answer={item.answer} sources={item.sources} onNavigate={dismiss} />
+                <Answer answer={item.answer} />
                 {!!item.sources.length && (
                   <div className="ai-result">
                     <strong>Portfolio evidence</strong>
@@ -453,7 +434,7 @@ export default function AIPortfolio({ open, onClose }: { open: boolean; onClose:
           {result?.assessment && (
             <section className="ai-answer" aria-label="Role assessment">
               <h4>Recruiter summary</h4>
-              <p>{result.assessment.summary}</p>
+              <p>{stripEvidenceMarkers(result.assessment.summary)}</p>
               {!!result.assessment.engineeringRoles?.length && (
                 <details className="ai-role-coverage" open>
                   <summary>Engineering roles and projects</summary>
@@ -490,8 +471,8 @@ export default function AIPortfolio({ open, onClose }: { open: boolean; onClose:
                   <span className="ai-match" data-status={item.status}>
                     {item.status}
                   </span>
-                  <strong>{item.requirement}</strong>
-                  <p>{item.explanation}</p>
+                  <strong>{stripEvidenceMarkers(item.requirement)}</strong>
+                  <p>{stripEvidenceMarkers(item.explanation)}</p>
                   <EvidenceLinks
                     items={(result.sources ?? []).filter(({ id }) => item.sourceIds.includes(id))}
                     onNavigate={dismiss}
@@ -506,7 +487,7 @@ export default function AIPortfolio({ open, onClose }: { open: boolean; onClose:
               aria-label={mode === 'search' ? 'Search results' : 'Related portfolio results'}
             >
               <h4>Portfolio results</h4>
-              {result.answer && <p>{result.answer}</p>}
+              {result.answer && <p>{stripEvidenceMarkers(result.answer)}</p>}
               {!result.results.length && (
                 <p>
                   No relevant evidence found. Try a technology, project or engineering

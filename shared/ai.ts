@@ -33,6 +33,16 @@ export type ChatEvent =
   | { fallback: { answer: string; results: Evidence[] } }
   | { error: string };
 
+export function stripEvidenceMarkers(text: string, onEvidence?: (id: string) => void) {
+  return text.replace(
+    /[ \t]*\[\s*([a-z]+-\d+-\d+(?:\s*,\s*[a-z]+-\d+-\d+)*)\s*\]/gi,
+    (_marker, ids: string) => {
+      ids.split(',').forEach((id) => onEvidence?.(id.trim()));
+      return '';
+    }
+  );
+}
+
 export async function* readFrames(body: ReadableStream<Uint8Array>, separator: string) {
   const reader = body.getReader();
   const decoder = new TextDecoder();

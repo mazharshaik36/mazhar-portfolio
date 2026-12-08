@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { Redis } from '@upstash/redis';
 import { Ratelimit } from '@upstash/ratelimit';
-import { queryLimits, type ChatEvent } from '../shared/ai.ts';
+import { queryLimits, stripEvidenceMarkers, type ChatEvent } from '../shared/ai.ts';
 import { sources, sourceLinks } from '../server/ai/knowledge.ts';
 import { generateStructured, streamAnswer, GeminiError } from '../server/ai/gemini.ts';
 import { durations, engineeringRoles } from '../server/ai/experience.ts';
@@ -115,7 +115,7 @@ function chatResponse(
   });
   const upstream = streamAnswer(
     grounding +
-      ' Answer in concise Markdown, within 220 words. Immediately after each factual claim, insert one or more separate square-bracket citations using the exact value of an evidence item’s id field, for example [projects-0-0]. Keep hyphens and digits exactly as supplied. Never substitute titles, numbers or a bibliography. If evidence is insufficient, say so. Never generate links or images. For duration questions use the supplied documented totals without recalculating them. A null duration means it is undocumented. The totals count recorded calendar months, with overlapping months counted once per category.',
+      ' Answer the question directly in concise, natural Markdown, within 220 words. Support the main point with concrete examples of Mazhar’s contributions and documented outcomes where available. Use precise verbs that reflect his role and avoid generic praise or unsupported claims. Immediately after each factual claim, insert one or more separate square-bracket citations using the exact value of an evidence item’s id field, for example [projects-0-0]. Keep hyphens and digits exactly as supplied. Never substitute titles, numbers or a bibliography. If evidence is insufficient, say so. Never generate links or images. For duration questions use the supplied documented totals without recalculating them. A null duration means it is undocumented. The totals count recorded calendar months, with overlapping months counted once per category.',
     { ...input, experienceDurations: durations, evidence },
     AbortSignal.any([signal, abort.signal])
   );
@@ -130,7 +130,9 @@ function chatResponse(
         if (abort.signal.aborted) return;
         if (typeof next.value !== 'string') {
           if (!answer.trim()) throw new Error('Empty answer');
-          const cited = sourceLinks(sources.filter(({ id }) => answer.includes('[' + id + ']')));
+          const ids = new Set<string>();
+          stripEvidenceMarkers(answer, (id) => ids.add(id));
+          const cited = sourceLinks(sources.filter(({ id }) => ids.has(id)));
           const related = cited.length ? [] : rankSearch(input.query).slice(0, 3);
           send(related.length ? { sources: cited, related } : { sources: cited });
           controller.close();
@@ -219,7 +221,7 @@ export async function POST(request: Request) {
     delete schema.$schema;
     const raw = await generateStructured(
       grounding +
-        ' Extract and individually assess the job requirements, grouping duplicates. Compare each requirement against all documented engineering roles, including the enterprise mobile backend work where relevant. Consider each role independently and cite only work that supports the specific requirement. For demonstrated or partial matches, cite exact evidence IDs and explain the connection. For unsupported requirements, use “not evidenced”. Omit experience totals and compatibility percentages from all fields.',
+        ' Extract and individually assess the job requirements, grouping duplicates. Compare each requirement against all documented engineering roles, including the enterprise mobile backend work where relevant. Consider each role independently and cite only work that supports the specific requirement. For demonstrated or partial matches, put exact evidence IDs only in sourceIds and explain the connection in natural language. For unsupported requirements, use “not evidenced”. Omit experience totals and compatibility percentages from all fields.',
       { query, engineeringRoles, evidence: sources },
       schema,
       signal

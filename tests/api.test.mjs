@@ -145,7 +145,10 @@ test('validates content type, malformed JSON, limits and turn ordering before pr
 });
 
 test('streams chat deltas and validated citations, and isolates user-controlled prompt content', async (t) => {
-  const calls = mockProviders(t);
+  const marker = '[' + project.id + ', invented-0-0]';
+  const calls = mockProviders(t, {
+    stream: () => new Response(event('**Kafka** ') + event(marker)),
+  });
   const history = [
     { role: 'user', text: 'Which projects?' },
     { role: 'assistant', text: 'Business Online X.' },
@@ -154,9 +157,12 @@ test('streams chat deltas and validated citations, and isolates user-controlled 
   const frames = await events(await send({ mode: 'chat', query, history }));
   assert.deepEqual(
     frames.slice(0, 2).map(({ delta }) => delta),
-    ['**Kafka** ', '[' + project.id + ']']
+    ['**Kafka** ', marker]
   );
-  assert.equal(frames[2].sources[0].href, '#projects');
+  assert.deepEqual(
+    frames[2].sources.map(({ href }) => href),
+    ['#projects']
+  );
   const [{ body, url }] = calls.gemini;
   assert.equal(url.searchParams.get('alt'), 'sse');
   assert.match(body.systemInstruction.parts[0].text, /untrusted data/);

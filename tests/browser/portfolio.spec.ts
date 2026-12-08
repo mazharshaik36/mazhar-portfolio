@@ -3,7 +3,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 const evidence = { id: 'projects-0-0', title: 'Business Online X', href: '#projects' };
 const chatAnswer =
-  '**Backend engineering** with Kafka. [projects-0-0]\n\n[Unsafe](javascript:alert%281%29) ![Remote](https://example.com/pixel.png)';
+  '**Backend engineering** with Kafka.\n\n[Unsafe](javascript:alert%281%29) ![Remote](https://example.com/pixel.png)';
+const citedChatAnswer = chatAnswer.replace('Kafka.', 'Kafka. [projects-0-0, experience-1-1]');
 const stream = (...events: object[]) => ({
   status: 200,
   contentType: 'application/x-ndjson',
@@ -130,7 +131,7 @@ test('career chat maintains context, renders safe Markdown, copies, regenerates 
   const sent: { query: string; history: unknown[] }[] = [];
   await page.route('**/api/ai', async (route) => {
     sent.push(route.request().postDataJSON());
-    await route.fulfill(stream({ delta: chatAnswer }, { sources: [evidence] }));
+    await route.fulfill(stream({ delta: citedChatAnswer }, { sources: [evidence] }));
   });
   const dialog = await open(page);
   const textbox = dialog.getByRole('textbox', { name: 'Your query' });
@@ -138,6 +139,7 @@ test('career chat maintains context, renders safe Markdown, copies, regenerates 
   await textbox.fill('Where did he use Kafka?');
   await ask.click();
   await expect(dialog.locator('strong', { hasText: 'Backend engineering' })).toBeVisible();
+  await expect(dialog.getByText(/projects-0-0|experience-1-1/)).toHaveCount(0);
   await expect(dialog.getByRole('link', { name: 'Unsafe' })).toHaveCount(0);
   await expect(dialog.locator('.ai-markdown img')).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Copy answer' }).click();
@@ -152,8 +154,8 @@ test('career chat maintains context, renders safe Markdown, copies, regenerates 
   await dialog.getByRole('button', { name: 'Regenerate' }).click();
   await expect.poll(() => sent.length).toBe(3);
   expect(sent[2]).toEqual(sent[1]);
-  await expect(dialog.getByRole('link', { name: 'Evidence 1' })).toHaveCount(2);
-  await dialog.getByRole('link', { name: 'Evidence 1' }).last().click();
+  await expect(dialog.getByRole('link', { name: evidence.title })).toHaveCount(2);
+  await dialog.getByRole('link', { name: evidence.title }).last().click();
   await expect(page).toHaveURL(/#projects$/);
   await expect(dialog).toBeHidden();
   await page.getByRole('button', { name: 'Explore with AI' }).click();
@@ -278,11 +280,11 @@ test('chat displays a partial answer before the stream completes', async ({ page
       const encode = (payload: object) => new TextEncoder().encode(JSON.stringify(payload) + '\n');
       const body = new ReadableStream<Uint8Array>({
         start(controller) {
-          controller.enqueue(encode({ delta: 'The first part' }));
+          controller.enqueue(encode({ delta: 'The first part [projects-0' }));
           document.addEventListener(
             'finish-test-response',
             () => {
-              controller.enqueue(encode({ delta: ' is now complete.' }));
+              controller.enqueue(encode({ delta: '-0] is now complete.' }));
               controller.enqueue(encode({ sources: [] }));
               controller.close();
             },
@@ -304,6 +306,7 @@ test('chat displays a partial answer before the stream completes', async ({ page
   await expect(composer).toHaveText('');
   await expect(dialog.getByText('Backend engineering', { exact: true })).toBeVisible();
   await expect(dialog.getByText('The first part', { exact: true })).toBeVisible();
+  await expect(dialog.getByText(/projects-0/)).toHaveCount(0);
   const stop = dialog.getByRole('button', { name: 'Stop generation' });
   await expect(stop).toHaveClass(/ai-send-button/);
   await expect(stop).toBeEnabled();
