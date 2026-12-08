@@ -297,11 +297,16 @@
   padding: 18px;
   color: var(--muted);
 }
-.analytics-pagination {
+.analytics-pagination,
+.analytics-page-buttons {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.analytics-pagination {
+  justify-content: space-between;
   padding: 14px;
   border-top: 1px solid #273148;
 }
@@ -429,4 +434,16 @@
   .analytics-activity-row summary {
     padding-left: 12px;
   }
+}
+
+.analytics-section-heading label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.analytics-section-heading select {
+  width: auto;
 }

@@ -7,7 +7,7 @@ import { activity, fixtureConfig, id, memoryStore } from './analytics-fixtures.m
 
 const store = memoryStore();
 const now = Date.now();
-for (let i = 1; i <= 43; i++) {
+for (let i = 1; i <= 248; i++) {
   await store.track([activity({ id: id(i), timestamp: now - i * 1000 })]);
 }
 const handle = analyticsHandler({

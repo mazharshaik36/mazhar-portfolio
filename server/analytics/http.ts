@@ -5,6 +5,8 @@ import {
   analyticsTitle,
   consentCookie,
   dayMs,
+  defaultActivityPageSize,
+  maxActivityPageSize,
   trackingAllowed,
 } from '../../shared/analytics.ts';
 import type { TrackingPolicy } from '../../shared/analytics.ts';
@@ -26,12 +28,13 @@ import {
   geolocation,
   isRobot,
   parseFilters,
+  parsePagination,
   readBody,
   trafficSource,
   visitorCountry,
 } from './input.ts';
 import { validPasswordHash, verifyPassword } from './password.ts';
-import { activityPage, csv, summarize } from './report.ts';
+import { activityPage, csv, numberedActivityPage, summarize } from './report.ts';
 import type { AnalyticsStore } from './store.ts';
 
 type Configuration = {
@@ -207,7 +210,8 @@ export function analyticsHandler({
     const now = clock();
     const url = new URL(request.url);
     const page =
-      url.pathname.replace(/\/$/, '') === analyticsPath || url.searchParams.get('page') === '1';
+      url.pathname.replace(/\/$/, '') === analyticsPath ||
+      (url.searchParams.get('page') === '1' && !url.searchParams.has('action'));
     const action = page
       ? request.method === 'POST'
         ? 'login'
@@ -360,12 +364,36 @@ export function analyticsHandler({
         return error('The isolated event could not be verified.', 503);
       }
 
-      const asOf = url.searchParams.has('asOf') ? Number(url.searchParams.get('asOf')) : now;
-      if (!Number.isSafeInteger(asOf) || asOf > now || now - asOf > 3_600_000) {
+      const params = url.searchParams;
+      const numbered = action === 'events' && !params.has('session') && !params.has('cursor');
+      const pagination = numbered
+        ? parsePagination(params, defaultActivityPageSize, maxActivityPageSize)
+        : undefined;
+      if (
+        (numbered && !pagination) ||
+        (action === 'events' && !numbered && (params.has('page') || params.has('pageSize')))
+      ) {
+        return error('Invalid pagination parameters.', 400);
+      }
+      const asOf = params.has('asOf') ? Number(params.get('asOf')) : now;
+      const snapshotLifetime = numbered ? 90 * dayMs : 3_600_000;
+      if (!Number.isSafeInteger(asOf) || asOf > now || now - asOf > snapshotLifetime) {
         return error('This result has expired. Refresh the dashboard to continue.', 400);
       }
-      const filters = parseFilters(url.searchParams, asOf);
+      const filters = parseFilters(params, asOf);
       if (!filters) return error('Choose a valid date range of up to 90 days.', 400);
+      if (pagination) {
+        return json(
+          await numberedActivityPage(
+            store,
+            filters,
+            now,
+            config.retentionDays,
+            pagination.page,
+            pagination.pageSize
+          )
+        );
+      }
       if (action === 'summary') {
         return json(
           await summarize(store, filters, now, {
@@ -380,7 +408,7 @@ export function analyticsHandler({
         filters,
         now,
         config.retentionDays,
-        action === 'export' ? 500 : 40
+        action === 'export' ? 500 : filters.session ? 40 : defaultActivityPageSize
       );
       if (action === 'export') {
         return reply(csv(result.events, !filters.cursor), 200, {

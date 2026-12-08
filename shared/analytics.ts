@@ -127,7 +127,20 @@ export type Activity = CapturedEvent & {
   utmCampaign?: string;
 };
 
+export const activityPageSizes = [10, 25, 50, 100] as const;
+export const defaultActivityPageSize = activityPageSizes[0];
+export const maxActivityPageSize = activityPageSizes[activityPageSizes.length - 1];
+
 export type ActivityPage = { events: Activity[]; next: string | null };
+export type NumberedActivityPage = ActivityPage & {
+  asOf: number;
+  page: number;
+  pageSize: number;
+  totalRecords: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+};
 export type Point = [label: string, count: number];
 export type Summary = {
   counts: {

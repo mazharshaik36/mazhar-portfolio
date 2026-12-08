@@ -147,6 +147,13 @@ const filterSchema = z.object({
   session: uid.optional(),
 });
 
+export function parsePagination(params: URLSearchParams, defaultSize: number, maxSize: number) {
+  const page = params.get('page') ?? '1';
+  const size = params.get('pageSize') ?? String(defaultSize);
+  if (!/^[1-9]\d{0,8}$/.test(page) || !/^[1-9]\d{0,8}$/.test(size)) return;
+  return { page: Number(page), pageSize: Math.min(Number(size), maxSize) };
+}
+
 export function parseFilters(params: URLSearchParams, now: number) {
   const result = filterSchema.safeParse(Object.fromEntries(params));
   if (!result.success) return;

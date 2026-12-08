@@ -37,12 +37,22 @@ Analytics uses the existing Upstash REST connection. Production records use
 | `admin:<session-key>`                                        | Expiring server-side session marker identified by a keyed digest.                                                                                                                                           |
 
 A Lua operation applies rate limits, enforces daily capacity, assigns classification, deduplicates event
-IDs and writes both indexes atomically. Each ingestion batch takes one Redis REST call. Admin reads
-pipeline bounded lexical range queries across up to five UTC day buckets at a time. Pages use keyset
-pagination across buckets and stop after finding the next matching row. Summaries make one bounded pass
-over the retained portion of the selected range and the fixed overview periods. CSV uses authorized
-500-row parts to stay within response size limits, then the browser assembles one download. Dashboard
-polling defaults to off and pauses while hidden.
+IDs and writes both indexes atomically. Each ingestion batch takes one Redis REST call. For date-only
+activity queries, one Lua operation counts UTC bucket ranges and reads at most the requested page.
+Filters that inspect event metadata use a bounded pass over the retained date window with up to five
+buckets in flight at a time to count matches. Only the selected page goes to the browser. The indexed
+receipt timestamp, batch position and event ID determine order.
+
+The original timeline used a fixed 40-row limit and a client cursor stack with no total count.
+Expanded session journeys appended each segment. Refresh hid the table until the response arrived.
+The timeline and session journey now replace their rows. The timeline defaults to 10 rows with
+25, 50 and 100 as alternatives. Numbered navigation uses a server-receipt cutoff to keep newer events
+from shifting older pages. Retention still applies in real time and can move a page to the last
+available one. Auto-refresh updates the first page while visible and skips an in-progress request.
+
+Summaries count the eligible dataset within the selected range and fixed overview periods. CSV uses
+500-row cursor parts and keeps its own snapshot, independent of the timeline page size. Expanded
+sessions read chronological 40-row cursor segments.
 
 Events become unavailable to the dashboard once their exact rolling retention limit has passed. Both
 copies of each day’s records expire automatically at the first UTC midnight after that limit, within
@@ -64,7 +74,7 @@ the `/api/analytics?action=…` function.
 | `POST track`      | Same-origin collection for eligible browsers. Validates an 8 KB JSON batch with up to 12 events. Returns 204 for collection or an ineligible request, 429 on capacity/rate limits and 503 when storage is unavailable. |
 | `POST login`      | Same-origin password verification. The JSON response sets an expiring admin cookie. The form equivalent redirects to the dashboard on success.                                                                         |
 | `GET summary`     | Authenticated overview, facets and charts.                                                                                                                                                                             |
-| `GET events`      | Authenticated timeline, 40 events per page. A session ID switches to the chronological retained journey for that session.                                                                                              |
+| `GET events`      | Authenticated timeline with one-based page, page size, filtered counts and snapshot. A session ID returns chronological cursor segments.                                                                               |
 | `GET export`      | Authenticated CSV with cursor and snapshot headers. Fields are quoted and formula-leading values are escaped.                                                                                                          |
 | `POST preference` | Sets or clears the authenticated owner’s browser exclusion cookie.                                                                                                                                                     |
 | `POST logout`     | Revokes the server session and expires the cookie.                                                                                                                                                                     |

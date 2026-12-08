@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -33,7 +34,8 @@ test('server sign-in guards dashboard and APIs; dashboard supports IST, session 
   page,
   request,
 }) => {
-  const denied = await request.get('/api/analytics?action=events');
+  test.setTimeout(60_000);
+  const denied = await request.get('/api/analytics?action=events&page=1');
   expect(denied.status()).toBe(401);
   expect(denied.headers()['cache-control']).toContain('no-store');
   const initial = await page.goto('/admin/analytics');
@@ -53,21 +55,91 @@ test('server sign-in guards dashboard and APIs; dashboard supports IST, session 
   const first = page.locator('.analytics-activity-row').first();
   await expect(first.locator('time')).toHaveText(/\d{2}:\d{2}:\d{2} [AP]M IST/);
   await expect(first).toContainText('Hyderabad, India');
-  await page.getByRole('button', { name: 'Next' }).click();
-  await expect(page.getByText('Page 2', { exact: true })).toBeVisible();
-  await expect(page.locator('.analytics-activity-row')).toHaveCount(3);
-  await page.getByRole('button', { name: 'Previous' }).click();
-  await expect(page.getByText('Page 1', { exact: true })).toBeVisible();
+  const pages = page.getByRole('navigation', { name: 'Activity pages' });
+  const rows = page.locator('.analytics-activity-row');
+  const sizes = page.getByLabel('Rows per page');
+  await expect(rows).toHaveCount(10);
+  await expect(pages).toContainText('Showing 1–10 of 248 records');
+  await expect(pages.getByRole('button', { name: 'First' })).toBeDisabled();
+  await expect(pages.getByRole('button', { name: 'Previous' })).toBeDisabled();
+  await pages.getByRole('button', { name: 'Next' }).click();
+  await expect(pages).toContainText('Page 2 of 25');
+  await expect(pages).toContainText('Showing 11–20 of 248 records');
+  await pages.getByRole('button', { name: 'Last' }).click();
+  await expect(pages).toContainText('Page 25 of 25');
+  await expect(rows).toHaveCount(8);
+  await expect(pages.getByRole('button', { name: 'Next' })).toBeDisabled();
+  await expect(pages.getByRole('button', { name: 'Last' })).toBeDisabled();
+  await pages.getByRole('button', { name: 'Previous' }).click();
+  await expect(pages).toContainText('Page 24 of 25');
+  await sizes.selectOption('25');
+  await expect(pages).toContainText('Page 1 of 10');
+  await expect(rows).toHaveCount(25);
+  await sizes.selectOption('50');
+  await expect(rows).toHaveCount(50);
+  await sizes.selectOption('100');
+  await expect(rows).toHaveCount(100);
+  await pages.getByRole('button', { name: 'Last' }).click();
+  await expect(pages).toContainText('Page 3 of 3');
+  await expect(rows).toHaveCount(48);
+  await pages.getByRole('button', { name: 'First' }).click();
+  await expect(pages).toContainText('Page 1 of 3');
+  await sizes.selectOption('10');
+  await expect(rows).toHaveCount(10);
+
+  await page.clock.install();
+  const polling = page.getByRole('checkbox', { name: 'Auto-refresh (30s)' });
+  await polling.check();
+  const firstPageRequest = (url: URL) =>
+    url.searchParams.get('action') === 'events' && url.searchParams.get('page') === '1';
+  for (let i = 0; i < 3; i++) {
+    const refreshed = page.waitForResponse((response) => firstPageRequest(new URL(response.url())));
+    await page.clock.fastForward(30_000);
+    await refreshed;
+    await expect(rows).toHaveCount(10);
+    await expect(pages.getByRole('button', { name: 'Next' })).toBeEnabled();
+  }
+  await pages.getByRole('button', { name: 'Next' }).click();
+  await expect(pages).toContainText('Page 2 of 25');
+  let polled = 0;
+  const observe = (request: import('@playwright/test').Request) => {
+    if (new URL(request.url()).searchParams.get('action') === 'events') polled++;
+  };
+  page.on('request', observe);
+  await page.clock.fastForward(60_000);
+  expect(polled).toBe(0);
+  await expect(rows).toHaveCount(10);
+  await polling.uncheck();
+  page.off('request', observe);
+
   await first.locator('summary').press('Enter');
   await expect(first.getByText('Session 11111111-1111-4111-8111-0000000007d0')).toBeVisible();
-  await expect(first.getByRole('button', { name: 'Load more session events' })).toBeVisible();
+  await expect(first.getByRole('button', { name: 'Next session events' })).toBeVisible();
 
+  const held = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  await page.route(
+    (url) => url.searchParams.get('action') === 'events' && url.searchParams.get('page') === '3',
+    async (route) => {
+      held.resolve();
+      await release.promise;
+      await route.continue().catch(() => {});
+    },
+    { times: 1 }
+  );
+  await pages.getByRole('button', { name: 'Next' }).click();
+  await held.promise;
   await page.getByLabel('Search activity').fill('unknown-test-value');
   await page.getByRole('button', { name: 'Apply filters' }).click();
   await expect(page.getByText('No activity matches these filters.')).toBeVisible();
+  await expect(pages).toContainText('Showing 0 of 0 records');
+  await expect(pages).toContainText('Page 0 of 0');
+  release.resolve();
+  await expect(rows).toHaveCount(0);
   await expectAnalyticsBranding(page);
   await page.getByRole('button', { name: 'Reset' }).click();
   await expect(first).toBeVisible();
+  await expect(pages).toContainText('Page 1 of 25');
   await page.getByRole('button', { name: 'Exclude this browser' }).click();
   await expect(
     page.getByText('This browser is excluded after sign-out.', { exact: false })
@@ -78,7 +150,10 @@ test('server sign-in guards dashboard and APIs; dashboard supports IST, session 
   ).toBeVisible();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export CSV' }).click();
-  expect((await download).suggestedFilename()).toMatch(/^portfolio-analytics-.*\.csv$/);
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^portfolio-analytics-.*\.csv$/);
+  const csv = await readFile((await file.path())!, 'utf8');
+  expect(csv.trim().split('\r\n')).toHaveLength(249);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   const result = await new AxeBuilder({ page }).include('.analytics-dashboard').analyze();
   expect(result.violations.map((violation) => violation.id)).toEqual([]);

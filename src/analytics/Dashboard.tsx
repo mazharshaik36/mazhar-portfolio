@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Clock3, Download, LogOut, RefreshCw, ShieldCheck } from 'lucide-react';
 import {
+  activityPageSizes,
   analyticsApi,
   analyticsFavicon,
   analyticsPath,
+  defaultActivityPageSize,
   deviceTypes,
   eventLabels,
   formatIst,
@@ -17,6 +19,7 @@ import type {
   Activity,
   ActivityPage,
   EventType,
+  NumberedActivityPage,
   Point,
   Preset,
   Summary,
@@ -35,8 +38,14 @@ type Filters = {
   visitorType: string;
   q: string;
 };
-type Result = { key: string; summary: Summary; page: Page };
-type PagePosition = { cursor?: string; asOf?: number };
+type Result = {
+  key: string;
+  displayKey: string;
+  query: string;
+  summary: Summary;
+  page: NumberedActivityPage;
+};
+type PagePosition = { page: number; asOf?: number };
 const initialFilters: Filters = {
   range: '7d',
   from: '',
@@ -171,7 +180,8 @@ function SessionJourney({ session }: { session: string }) {
   const [next, setNext] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
-  const [cursor, setCursor] = useState('');
+  const [cursors, setCursors] = useState(['']);
+  const cursor = cursors[cursors.length - 1];
   const asOf = useRef<number>(undefined);
 
   useEffect(() => {
@@ -184,7 +194,7 @@ function SessionJourney({ session }: { session: string }) {
       .then((result) => {
         if (abort.signal.aborted) return;
         asOf.current = result.asOf;
-        setEvents((previous) => (cursor ? [...previous, ...result.events] : result.events));
+        setEvents(result.events);
         setNext(result.next);
         setError('');
       })
@@ -219,16 +229,28 @@ function SessionJourney({ session }: { session: string }) {
           </li>
         ))}
       </ol>
+      {cursors.length > 1 && (
+        <button
+          type="button"
+          disabled={loading}
+          onClick={() => {
+            setLoading(true);
+            setCursors(cursors.slice(0, -1));
+          }}
+        >
+          Previous session events
+        </button>
+      )}
       {next && (
         <button
           type="button"
           disabled={loading}
           onClick={() => {
             setLoading(true);
-            setCursor(next);
+            setCursors([...cursors, next]);
           }}
         >
-          Load more session events
+          Next session events
         </button>
       )}
     </div>
@@ -366,27 +388,33 @@ export default function Dashboard() {
   const [result, setResult] = useState<Result>();
   const summaryCache = useRef<{ key: string; summary: Summary }>(undefined);
   const [failure, setFailure] = useState<{ key: string; message: string }>();
-  const [positions, setPositions] = useState<PagePosition[]>([{}]);
+  const [position, setPosition] = useState<PagePosition>({ page: 1 });
+  const [pageSize, setPageSize] = useState<number>(defaultActivityPageSize);
   const [revision, setRevision] = useState(0);
   const [auto, setAuto] = useState(false);
   const [actionMessage, setActionMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false);
   const query = filtersQuery(filters).toString();
-  const { cursor, asOf } = positions[positions.length - 1];
+  const { page, asOf } = position;
   const summaryKey = JSON.stringify([query, revision]);
-  const viewKey = JSON.stringify([summaryKey, cursor, asOf]);
+  const displayKey = JSON.stringify([query, pageSize, page]);
+  const viewKey = JSON.stringify([summaryKey, displayKey, asOf]);
   const loading = result?.key !== viewKey && failure?.key !== viewKey;
-  const summary = result?.summary;
-  const rows = result?.key === viewKey ? result.page : undefined;
+  const summary = result?.query === query ? result.summary : undefined;
+  const rows = result?.displayKey === displayKey ? result.page : undefined;
+  const visiblePage = rows?.page ?? page;
   const update = (key: keyof Filters, value: string) =>
     setDraft((previous) => ({ ...previous, [key]: value }));
 
   useEffect(() => {
     const abort = new AbortController();
+    inFlight.current = true;
     const params = new URLSearchParams(query);
     const eventParams = new URLSearchParams(params);
-    if (cursor) eventParams.set('cursor', cursor);
-    if (asOf) eventParams.set('asOf', String(asOf));
+    eventParams.set('page', String(page));
+    eventParams.set('pageSize', String(pageSize));
+    if (asOf !== undefined) eventParams.set('asOf', String(asOf));
     const init = { signal: abort.signal };
 
     const cached = summaryCache.current;
@@ -397,38 +425,59 @@ export default function Dashboard() {
 
     Promise.all([
       overview,
-      request('events', eventParams, init).then((response) => response.json() as Promise<Page>),
+      request('events', eventParams, init).then(
+        (response) => response.json() as Promise<NumberedActivityPage>
+      ),
     ])
       .then(([summary, page]) => {
         if (!abort.signal.aborted) {
           summaryCache.current = { key: summaryKey, summary };
-          setResult({ key: viewKey, summary, page });
+          setResult({ key: viewKey, displayKey, query, summary, page });
           setFailure(undefined);
+          inFlight.current = false;
         }
       })
       .catch((cause: unknown) => {
-        if (!abort.signal.aborted) setFailure({ key: viewKey, message: errorMessage(cause) });
+        if (!abort.signal.aborted) {
+          abort.abort();
+          inFlight.current = false;
+          setFailure({ key: viewKey, message: errorMessage(cause) });
+        }
       });
-    return () => abort.abort();
-  }, [query, cursor, asOf, summaryKey, viewKey]);
+    return () => {
+      abort.abort();
+      inFlight.current = false;
+    };
+  }, [query, page, pageSize, asOf, summaryKey, displayKey, viewKey]);
 
   useEffect(() => {
-    if (!auto) return;
+    if (!auto || visiblePage !== 1) return;
     const id = window.setInterval(() => {
-      if (document.visibilityState === 'visible') setRevision((previous) => previous + 1);
+      if (document.visibilityState !== 'visible' || inFlight.current) return;
+      setPosition({ page: 1 });
+      setRevision((previous) => previous + 1);
     }, 30_000);
     return () => window.clearInterval(id);
-  }, [auto]);
+  }, [auto, visiblePage]);
 
   function refresh() {
-    setPositions([{}]);
+    if (visiblePage === 1) setPosition({ page: 1 });
+    setRevision((previous) => previous + 1);
+  }
+
+  function resetPage() {
+    setPosition({ page: 1 });
     setRevision((previous) => previous + 1);
   }
 
   function apply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFilters(draft);
-    refresh();
+    resetPage();
+  }
+
+  function navigate(page: number) {
+    if (rows && page !== rows.page) setPosition({ page, asOf: rows.asOf });
   }
 
   async function act(action: 'logout' | 'preference' | 'export') {
@@ -635,7 +684,7 @@ export default function Dashboard() {
               onClick={() => {
                 setDraft(initialFilters);
                 setFilters(initialFilters);
-                refresh();
+                resetPage();
               }}
             >
               Reset
@@ -649,11 +698,19 @@ export default function Dashboard() {
         >
           <div className="analytics-section-heading">
             <h2 id="analytics-timeline-heading">Visitor activity</h2>
-            <span>Newest first · IST</span>
+            <SelectField
+              label="Rows per page"
+              value={String(pageSize)}
+              options={activityPageSizes.map((size) => [String(size), String(size)])}
+              onChange={(value) => {
+                setPageSize(Number(value));
+                setPosition({ page: 1 });
+              }}
+            />
           </div>
           {loading && (
-            <p className="analytics-state" role="status">
-              Loading activity…
+            <p className={rows ? 'analytics-sr' : 'analytics-state'} role="status">
+              {rows ? 'Refreshing activity…' : 'Loading activity…'}
             </p>
           )}
           {failure?.key === viewKey && (
@@ -678,35 +735,53 @@ export default function Dashboard() {
                   <ActivityRow event={event} key={event.id} />
                 ))}
               </ol>
-              <nav className="analytics-pagination" aria-label="Activity pages">
+            </>
+          )}
+          {rows && (
+            <nav className="analytics-pagination" aria-label="Activity pages">
+              <span aria-live="polite">
+                {rows.totalRecords > 0
+                  ? `Showing ${number.format((rows.page - 1) * rows.pageSize + 1)}–${number.format((rows.page - 1) * rows.pageSize + rows.events.length)} of ${number.format(rows.totalRecords)} records`
+                  : 'Showing 0 of 0 records'}
+              </span>
+              <div className="analytics-page-buttons">
                 <button
                   type="button"
-                  disabled={positions.length === 1}
-                  onClick={() => setPositions(positions.slice(0, -1))}
+                  disabled={loading || !rows.hasPreviousPage}
+                  onClick={() => navigate(1)}
+                >
+                  First
+                </button>
+                <button
+                  type="button"
+                  disabled={loading || !rows.hasPreviousPage}
+                  onClick={() => navigate(rows.page - 1)}
                 >
                   Previous
                 </button>
-                <span>Page {positions.length}</span>
+                <span>
+                  Page {rows.totalPages === 0 ? 0 : rows.page} of {rows.totalPages}
+                </span>
                 <button
                   type="button"
-                  disabled={!rows.next}
-                  onClick={() => {
-                    if (!rows.next) return;
-                    const anchored = positions.map((position) => ({
-                      ...position,
-                      asOf: rows.asOf,
-                    }));
-                    setPositions([...anchored, { cursor: rows.next, asOf: rows.asOf }]);
-                  }}
+                  disabled={loading || !rows.hasNextPage}
+                  onClick={() => navigate(rows.page + 1)}
                 >
                   Next
                 </button>
-              </nav>
-            </>
+                <button
+                  type="button"
+                  disabled={loading || !rows.hasNextPage}
+                  onClick={() => navigate(rows.totalPages)}
+                >
+                  Last
+                </button>
+              </div>
+            </nav>
           )}
         </section>
 
-        {summary && !loading && failure?.key !== viewKey && (
+        {summary && (
           <>
             <section className="analytics-overview" aria-labelledby="analytics-overview-heading">
               <h2 id="analytics-overview-heading">Overview</h2>

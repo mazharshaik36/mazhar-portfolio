@@ -6,9 +6,13 @@ export type PendingActivity = Omit<Activity, 'visitorType'>;
 export type IndexedActivity = { cursor: string; event: Activity };
 export type ReadWindow = { start: number; end: number; cursor?: string; session?: string };
 
+export type PageWindow = Pick<ReadWindow, 'start' | 'end'> & { page: number; pageSize: number };
+export type IndexedPage = { rows: IndexedActivity[]; totalRecords: number; page: number };
+
 export interface AnalyticsStore {
   track(rows: PendingActivity[], rateKey: string, retentionDays: number): Promise<boolean>;
   read(window: ReadWindow): AsyncIterable<IndexedActivity>;
+  numberedPage?(window: PageWindow): Promise<IndexedPage>;
   allowLogin(rateKey: string): Promise<boolean>;
   saveSession(key: string, seconds: number): Promise<void>;
   hasSession(key: string): Promise<boolean>;
@@ -74,6 +78,31 @@ const loginRate =
   `
 if take(KEYS[1], KEYS[2], 30, 6, 900) then return 1 end
 return 0
+`;
+
+// Count each UTC bucket, then retrieve only the requested ranks within the same Redis operation.
+const numberedRead = `
+local lower, upper = ARGV[1], ARGV[2]
+local page, size = tonumber(ARGV[3]), tonumber(ARGV[4])
+local counts, total = {}, 0
+for i, key in ipairs(KEYS) do
+  counts[i] = redis.call('ZLEXCOUNT', key, lower, upper)
+  total = total + counts[i]
+end
+page = math.min(page, math.max(1, math.ceil(total / size)))
+local offset, remaining, rows = (page - 1) * size, size, {}
+for i, key in ipairs(KEYS) do
+  if remaining == 0 then break end
+  if offset >= counts[i] then
+    offset = offset - counts[i]
+  else
+    local batch = redis.call('ZREVRANGEBYLEX', key, upper, lower, 'LIMIT', offset, remaining)
+    for _, row in ipairs(batch) do rows[#rows + 1] = row end
+    remaining = remaining - #batch
+    offset = 0
+  end
+end
+return {total, page, rows}
 `;
 
 function timestampKey(time: number) {
@@ -160,6 +189,19 @@ export function createStore(
         const groups = await pipeline.exec<string[][]>();
         for (const group of groups) for (const row of group) yield decode(row);
       }
+    },
+
+    async numberedPage({ start, end, page, pageSize }) {
+      if (end <= start) return { totalRecords: 0, page: 1, rows: [] };
+      const keys: string[] = [];
+      for (let day = Math.floor((end - 1) / dayMs); day >= Math.floor(start / dayMs); day--) {
+        keys.push(bucket(day));
+      }
+      const [totalRecords, currentPage, rows] = await redis.eval<
+        unknown[],
+        [number, number, string[]]
+      >(numberedRead, keys, [`[${timestampKey(start)}:`, `(${timestampKey(end)}:`, page, pageSize]);
+      return { totalRecords, page: currentPage, rows: rows.map(decode) };
     },
 
     async allowLogin(rateKey) {

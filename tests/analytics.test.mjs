@@ -501,3 +501,80 @@ test('India switches to prior consent at the consent provisions’ scheduled com
     policy: 'consent-required',
   });
 });
+
+test('numbered API pagination validates request bounds and clamps after retention', async () => {
+  const { call, store, advance } = setup({ config: { ...fixtureConfig, retentionDays: 1 } });
+  const cookie = (await signIn(call)).split(';')[0];
+  const read = (query = '') => call('events' + query, { cookie });
+  const empty = await (await read()).json();
+  assert.deepEqual(empty, {
+    events: [],
+    next: null,
+    page: 1,
+    pageSize: 10,
+    totalRecords: 0,
+    totalPages: 0,
+    hasNextPage: false,
+    hasPreviousPage: false,
+    asOf: date,
+  });
+  for (let i = 0; i < 248; i++) {
+    await store.track([
+      activity({
+        id: id(5000 + i),
+        timestamp: date - (i < 200 ? 60_000 : 0),
+        country: i % 2 === 0 ? 'IN' : 'GB',
+        city: i % 2 === 0 ? 'Hyderabad' : 'London',
+      }),
+    ]);
+  }
+  const first = await (await read('&page=1')).json();
+  assert.equal(first.pageSize, 10);
+  assert.equal(first.events.length, 10);
+  assert.equal(first.totalPages, 25);
+  assert.equal(first.totalRecords, 248);
+  const second = await (await read('&page=2&asOf=' + first.asOf)).json();
+  for (const row of second.events) assert.ok(!first.events.some(({ id }) => id === row.id));
+  const filtered = await (await read('&page=9&pageSize=25&country=GB&q=london')).json();
+  assert.equal(filtered.totalRecords, 124);
+  assert.equal(filtered.page, 5);
+  assert.equal(filtered.events.length, 24);
+  const bounded = await (await read('&pageSize=101')).json();
+  assert.equal(bounded.pageSize, 100);
+  assert.equal(bounded.events.length, 100);
+  for (const param of [
+    'page=-1',
+    'page=0',
+    'page=1.5',
+    'pageSize=weird',
+    'pageSize=0',
+    'pageSize=1e2',
+    'page=999999999999',
+  ]) {
+    assert.equal((await read('&' + param)).status, 400);
+  }
+  advance(dayMs - 30_000);
+  const retained = await (await read('&page=25&asOf=' + first.asOf)).json();
+  // A new sign-in is required after eight hours.
+  assert.equal(retained.error, 'Authentication required.');
+  const renewed = (await signIn(call)).split(';')[0];
+  const clamped = await (
+    await call('events&page=25&asOf=' + first.asOf, { cookie: renewed })
+  ).json();
+  assert.equal(clamped.page, 5);
+  assert.equal(clamped.totalRecords, 48);
+  assert.equal(clamped.events.length, 8);
+});
+
+test('numbered pagination handles a Redis read failure without leaking details', async () => {
+  const store = memoryStore();
+  store.numberedPage = async () => {
+    throw new Error('internal storage failure');
+  };
+  const { call } = setup({ store: () => store });
+  const cookie = (await signIn(call)).split(';')[0];
+  const response = await call('events&page=1&pageSize=10', { cookie });
+  assert.equal(response.status, 503);
+  assert.match(response.headers.get('cache-control'), /no-store/);
+  assert.doesNotMatch(await response.text(), /internal storage failure/);
+});

@@ -7,9 +7,15 @@ import {
   istStart,
   projectLabels,
 } from '../../shared/analytics.ts';
-import type { Activity, ActivityPage, Point, Summary } from '../../shared/analytics.ts';
+import type {
+  Activity,
+  ActivityPage,
+  NumberedActivityPage,
+  Point,
+  Summary,
+} from '../../shared/analytics.ts';
 import type { Filters } from './input.ts';
-import type { AnalyticsStore } from './store.ts';
+import type { AnalyticsStore, IndexedActivity, IndexedPage, PageWindow } from './store.ts';
 
 const contact = new Set(['contact_clicked', 'email_clicked', 'linkedin_clicked', 'github_clicked']);
 const interactions = new Set(['ai_interaction', 'role_fit_started', 'semantic_search_started']);
@@ -77,6 +83,69 @@ export async function activityPage(
     events.push(event);
   }
   return { events, next: null };
+}
+
+async function filteredPage(
+  store: AnalyticsStore,
+  filters: Filters,
+  window: PageWindow
+): Promise<IndexedPage> {
+  const { start, end, page, pageSize } = window;
+  const requested: IndexedActivity[] = [];
+  let tail: IndexedActivity[] = [];
+  let totalRecords = 0;
+  for await (const row of store.read({ start, end })) {
+    if (!matches(row.event, filters)) continue;
+    const rowPage = Math.floor(totalRecords / pageSize) + 1;
+    if (rowPage === page) requested.push(row);
+    else if (rowPage < page) {
+      if (totalRecords % pageSize === 0) tail = [];
+      tail.push(row);
+    }
+    totalRecords++;
+  }
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(totalRecords / pageSize)));
+  return { totalRecords, page: currentPage, rows: currentPage === page ? requested : tail };
+}
+
+export async function numberedActivityPage(
+  store: AnalyticsStore,
+  filters: Filters,
+  now: number,
+  retentionDays: number,
+  page: number,
+  pageSize: number
+): Promise<NumberedActivityPage> {
+  const window = {
+    start: Math.max(now - retentionDays * dayMs, filters.start),
+    end: filters.end,
+    page,
+    pageSize,
+  };
+  const unfiltered =
+    !filters.country &&
+    !filters.device &&
+    !filters.source &&
+    !filters.type &&
+    !filters.visitorType &&
+    !filters.q;
+  const result =
+    unfiltered && store.numberedPage
+      ? await store.numberedPage(window)
+      : await filteredPage(store, filters, window);
+  const totalPages = Math.ceil(result.totalRecords / pageSize);
+  const hasNextPage = result.page < totalPages;
+  return {
+    events: result.rows.map(({ event }) => event),
+    next: hasNextPage ? (result.rows.at(-1)?.cursor ?? null) : null,
+    asOf: filters.asOf,
+    page: result.page,
+    pageSize,
+    totalRecords: result.totalRecords,
+    totalPages,
+    hasNextPage,
+    hasPreviousPage: result.page > 1,
+  };
 }
 
 function increment(counts: Map<string, number>, name: string, count = 1) {

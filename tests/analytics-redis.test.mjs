@@ -114,6 +114,42 @@ test(
     assert.equal(await store.allowLogin('address-b'), true);
     for (let i = 0; i < 20; i++) assert.equal(await store.track([visit(1)], 'address-c', 1), true);
     assert.equal(await store.track([visit(7)], 'address-c', 1), false);
+    const pagination = createStore(redis, 'numbered-test');
+    for (let i = 0; i < 248; i += 12) {
+      const batch = Array.from({ length: Math.min(12, 248 - i) }, (_, j) =>
+        visit(10000 + i + j, {
+          timestamp: i < 120 ? timestamp - dayMs : timestamp,
+        })
+      );
+      assert.ok(await pagination.track(batch, i < 120 ? 'older' : 'newer', 2));
+    }
+    const range = { start: timestamp - dayMs, end: timestamp + 1 };
+    const ordered = await collect(pagination, range);
+    assert.equal(ordered.length, 248);
+    for (const pageSize of [10, 25, 50, 100]) {
+      const first = await pagination.numberedPage({ ...range, page: 1, pageSize });
+      assert.equal(first.totalRecords, 248);
+      assert.deepEqual(first.rows, ordered.slice(0, pageSize));
+      const last = await pagination.numberedPage({ ...range, page: 999, pageSize });
+      assert.equal(last.page, Math.ceil(248 / pageSize));
+      assert.deepEqual(last.rows, ordered.slice((last.page - 1) * pageSize));
+    }
+    const acrossBuckets = await pagination.numberedPage({ ...range, page: 2, pageSize: 100 });
+    assert.deepEqual(acrossBuckets.rows, ordered.slice(100, 200));
+    assert.ok(await pagination.track([visit(12000, { timestamp: timestamp + 1 })], 'newer', 2));
+    assert.deepEqual(
+      await pagination.numberedPage({ ...range, page: 2, pageSize: 100 }),
+      acrossBuckets
+    );
+    const latest = await pagination.numberedPage({
+      ...range,
+      end: timestamp + 2,
+      page: 1,
+      pageSize: 10,
+    });
+    assert.equal(latest.totalRecords, 249);
+    assert.equal(latest.rows.length, 10);
+    assert.equal(latest.rows[0].event.id, id(12000));
     const expiryStore = createStore(redis, 'isolated-test-expiry', 2);
     assert.equal(
       await expiryStore.track([visit(8, { timestamp: Date.now() })], 'address-a', 1),
