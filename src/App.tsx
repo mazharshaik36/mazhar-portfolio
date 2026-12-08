@@ -1,3 +1,4 @@
+import { Analytics } from '@vercel/analytics/react';
 import { useEffect, useState } from 'react';
 import { experience, projects, tabs, type Tab } from './data/portfolio';
 
@@ -133,6 +134,7 @@ function App() {
           <ContentFooter />
         </section>
       </section>
+      {import.meta.env.VITE_VERCEL_ENV === 'production' && <Analytics />}
     </main>
   );
 }
