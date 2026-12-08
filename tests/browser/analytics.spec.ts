@@ -1,5 +1,33 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+async function expectAnalyticsBranding(page: Page) {
+  await expect(page).toHaveTitle('Portfolio Analytics | Mazhar Shaik');
+  const favicon = page.locator('head link[rel~="icon"]');
+  await expect(favicon).toHaveCount(1);
+  await expect(favicon).toHaveAttribute('href', '/analytics-favicon.svg');
+  const headingIcon = page
+    .getByRole('heading', { name: 'Visitor analytics', exact: true })
+    .locator('img');
+  await expect(headingIcon).toHaveAttribute('src', '/analytics-favicon.svg');
+  await expect
+    .poll(() => headingIcon.evaluate((icon: HTMLImageElement) => icon.naturalWidth))
+    .toBeGreaterThan(0);
+}
+
+async function expectPortfolioBranding(page: Page) {
+  await expect(page).toHaveTitle('Mazhar Hussain Shaik | Senior / Lead Backend Engineer');
+  const favicon = page.locator('head link[rel~="icon"]');
+  await expect(favicon).toHaveCount(1);
+  await expect(favicon).toHaveAttribute('href', '/favicon.svg');
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    'href',
+    'https://mazhar-portfolio-gamma.vercel.app/'
+  );
+  const shareImage = 'https://mazhar-portfolio-gamma.vercel.app/og-image.png';
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', shareImage);
+  await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute('content', shareImage);
+}
 
 test('server sign-in guards dashboard and APIs; dashboard supports IST, session details and CSV', async ({
   page,
@@ -11,9 +39,15 @@ test('server sign-in guards dashboard and APIs; dashboard supports IST, session 
   const initial = await page.goto('/admin/analytics');
   expect(initial?.status()).toBe(401);
   expect(initial?.headers()['x-robots-tag']).toContain('noindex');
+  await expectAnalyticsBranding(page);
+  await page.reload();
+  await expectAnalyticsBranding(page);
   await page.getByLabel('Admin password').fill('fixture-password-for-browser-tests');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: 'Visitor activity' })).toBeVisible();
+  await expectAnalyticsBranding(page);
+  await page.reload();
+  await expectAnalyticsBranding(page);
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Traffic and engagement' })).toBeVisible();
   const first = page.locator('.analytics-activity-row').first();
@@ -31,6 +65,7 @@ test('server sign-in guards dashboard and APIs; dashboard supports IST, session 
   await page.getByLabel('Search activity').fill('unknown-test-value');
   await page.getByRole('button', { name: 'Apply filters' }).click();
   await expect(page.getByText('No activity matches these filters.')).toBeVisible();
+  await expectAnalyticsBranding(page);
   await page.getByRole('button', { name: 'Reset' }).click();
   await expect(first).toBeVisible();
   await page.getByRole('button', { name: 'Exclude this browser' }).click();
@@ -47,9 +82,20 @@ test('server sign-in guards dashboard and APIs; dashboard supports IST, session 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   const result = await new AxeBuilder({ page }).include('.analytics-dashboard').analyze();
   expect(result.violations.map((violation) => violation.id)).toEqual([]);
+  await page.getByRole('link', { name: 'Portfolio', exact: true }).click();
+  await expectPortfolioBranding(page);
+  await page.getByRole('tab', { name: 'Projects', exact: true }).click();
+  await expectPortfolioBranding(page);
+  await page.goBack();
+  await expectPortfolioBranding(page);
+  await page.goBack();
+  await expectAnalyticsBranding(page);
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByLabel('Admin password')).toBeVisible();
+  await expectAnalyticsBranding(page);
   expect((await page.request.get('/api/analytics?action=summary')).status()).toBe(401);
+  await page.getByRole('link', { name: 'Back to portfolio' }).click();
+  await expectPortfolioBranding(page);
 });
 
 test('portfolio sends one consented visit, tracks sections and excludes opted-out and GPC browsers', async ({

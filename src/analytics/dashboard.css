@@ -49,8 +49,8 @@
   letter-spacing: -0.045em;
 }
 
-.analytics-header h1 svg {
-  color: var(--accent);
+.analytics-header h1 img {
+  flex: none;
 }
 .analytics-header p,
 .analytics-muted {

@@ -1,15 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import {
-  Activity as ActivityIcon,
-  Clock3,
-  Download,
-  LogOut,
-  RefreshCw,
-  ShieldCheck,
-} from 'lucide-react';
+import { Clock3, Download, LogOut, RefreshCw, ShieldCheck } from 'lucide-react';
 import {
   analyticsApi,
+  analyticsFavicon,
   analyticsPath,
   deviceTypes,
   eventLabels,
@@ -491,7 +485,7 @@ export default function Dashboard() {
               Portfolio
             </a>
             <h1>
-              <ActivityIcon aria-hidden="true" /> Visitor analytics
+              <img src={analyticsFavicon} width="40" height="40" alt="" /> Visitor analytics
             </h1>
             <p>Anonymous portfolio activity · Asia/Kolkata (IST)</p>
           </div>

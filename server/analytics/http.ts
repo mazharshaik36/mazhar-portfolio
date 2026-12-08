@@ -1,5 +1,5 @@
 import { isIP } from 'node:net';
-import { analyticsPath, dayMs } from '../../shared/analytics.ts';
+import { analyticsFavicon, analyticsPath, analyticsTitle, dayMs } from '../../shared/analytics.ts';
 import {
   adminCookie,
   authSeconds,
@@ -69,15 +69,19 @@ function html(markup: string, status = 200) {
   return reply(markup, status, { 'Content-Type': 'text/html; charset=utf-8' });
 }
 
+const analyticsHead = `<title>${analyticsTitle}</title>
+<link rel="icon" type="image/svg+xml" sizes="any" href="${analyticsFavicon}">`;
+
 function loginPage(message = '', unavailable = false) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
-<title>Visitor analytics sign-in</title><link rel="icon" href="/favicon.svg">
+${analyticsHead}
 <style>
 :root{color-scheme:dark;font:16px system-ui,sans-serif;background:#080b12;color:#f3f5fa}
 body{margin:0;padding:24px;min-height:100svh;box-sizing:border-box;display:grid;place-items:center}
 main{box-sizing:border-box;width:min(100%,440px);background:#111827;border:1px solid #2b3549;border-radius:24px;padding:clamp(22px,6vw,40px)}
-h1{margin:0 0 24px;font-size:clamp(24px,6vw,32px)}
+h1{display:flex;align-items:center;gap:12px;margin:0 0 24px;font-size:clamp(24px,6vw,32px)}
+h1 img{flex:none}
 form{display:grid;gap:12px}
 p{line-height:1.5;color:#c0c8d8}
 input,button{font:inherit;padding:12px;border-radius:10px;width:100%;box-sizing:border-box}
@@ -85,7 +89,7 @@ input{background:#080b12;color:#f3f5fa;border:1px solid #566581}
 button{background:#a7baff;color:#0a1230;border:0;font-weight:700;cursor:pointer}
 a{color:#afc2ff;display:inline-block;margin-top:24px}
 :focus-visible{outline:3px solid #a7baff;outline-offset:3px}
-</style></head><body><main><h1>Visitor analytics</h1>
+</style></head><body><main><h1><img src="${analyticsFavicon}" alt="" width="40" height="40"> Visitor analytics</h1>
 ${message ? `<p role="alert">${message}</p>` : ''}
 ${
   unavailable
@@ -105,7 +109,7 @@ export function dashboardShell(index: string) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#080b12">
-<title>Visitor analytics</title><link rel="icon" href="/favicon.svg">${assets.join('')}
+${analyticsHead}${assets.join('')}
 </head><body><div id="root"></div></body></html>`;
 }
 

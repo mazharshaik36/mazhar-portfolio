@@ -1,5 +1,7 @@
 export const analyticsPath = '/admin/analytics';
 export const analyticsApi = '/api/analytics';
+export const analyticsFavicon = '/analytics-favicon.svg';
+export const analyticsTitle = 'Portfolio Analytics | Mazhar Shaik';
 export const consentCookie = 'portfolio_analytics_consent';
 export const ownerCookie = 'portfolio_analytics_excluded';
 export const maxBatch = 12;
