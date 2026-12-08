@@ -118,8 +118,9 @@ additionally checks Upstash itself.
 
 ## Privacy controls
 
-The portfolio footer has a collapsed **Privacy** disclosure with consent and opt-out controls. The
-browser uses the existing choice cookie to preserve opt-ins and opt-outs. Turning analytics off clears
+The footer’s **Privacy** link opens `/privacy` for the disclosure, consent and opt-out controls. The
+privacy page uses the existing choice cookie and does not send visit events. The browser uses the
+cookie to preserve opt-ins and opt-outs. Turning analytics off clears
 the browser IDs and stops pending sends where possible. Previously accepted activity expires on
 schedule. Global Privacy Control, signed-in admin sessions, and browser-specific owner exclusion
 override eligibility. The owner preference lasts one year.

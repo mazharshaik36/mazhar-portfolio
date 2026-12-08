@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { CapturedEvent, Project } from '../shared/analytics';
 import { updateAnalyticsLocation } from './analytics/tracker';
-import PrivacyControls from './analytics/PrivacyControls';
 import { experience, projects, tabs, type Tab } from './data/portfolio';
 
 import Topbar from './components/layout/Topbar';
@@ -141,7 +140,6 @@ function App() {
           />
 
           <ContentFooter />
-          <PrivacyControls />
         </section>
       </section>
     </main>

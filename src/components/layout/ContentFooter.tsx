@@ -1,4 +1,3 @@
-
 function ContentFooter() {
   return (
     <footer className="content-footer">
@@ -7,6 +6,9 @@ function ContentFooter() {
         {new Date().getFullYear()}
       </span>
       <span>MAZHAR HUSSAIN SHAIK</span>
+      <a className="footer-privacy" href="/privacy">
+        Privacy
+      </a>
     </footer>
   );
 }

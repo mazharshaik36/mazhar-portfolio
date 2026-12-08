@@ -67,7 +67,6 @@ export function privacyChoice() {
   if (
     import.meta.env.DEV ||
     navigator.webdriver ||
-    location.pathname !== '/' ||
     gpc() ||
     cookie(ownerCookie) === 'yes' ||
     preference === 'unavailable' ||
@@ -82,8 +81,12 @@ export function privacyChoice() {
 
 export function subscribePrivacy(listener: () => void) {
   privacyListeners.add(listener);
+  window.addEventListener('pageshow', listener);
+  window.addEventListener('storage', listener);
   return () => {
     privacyListeners.delete(listener);
+    window.removeEventListener('pageshow', listener);
+    window.removeEventListener('storage', listener);
   };
 }
 
@@ -105,7 +108,7 @@ export function setPrivacyChoice(enabled: boolean) {
 }
 
 function allowed() {
-  return privacyChoice() === 'enabled';
+  return location.pathname === '/' && privacyChoice() === 'enabled';
 }
 
 async function checkPolicy(): Promise<TrackingPolicy> {
@@ -130,17 +133,19 @@ async function checkPolicy(): Promise<TrackingPolicy> {
   return 'disabled';
 }
 
+export function resolvePrivacyChoice() {
+  if (requestedPolicy || privacyChoice() !== 'checking') return;
+  requestedPolicy = true;
+  void checkPolicy().then((result) => {
+    policy = result;
+    activate();
+    notifyPrivacy();
+  });
+}
+
 function start() {
-  const choice = privacyChoice();
-  if (choice === 'enabled') activate();
-  else if (choice === 'checking' && !requestedPolicy) {
-    requestedPolicy = true;
-    void checkPolicy().then((result) => {
-      policy = result;
-      activate();
-      notifyPrivacy();
-    });
-  }
+  if (allowed()) activate();
+  else resolvePrivacyChoice();
 }
 
 function known<T extends string>(values: readonly T[], candidate?: string | null) {
@@ -400,14 +405,12 @@ export function updateAnalyticsLocation(nextSection: Section, nextProject?: Proj
       if (document.visibilityState === 'visible') {
         if (!allowed() && visit) stop();
         start();
-        notifyPrivacy();
       } else pause();
     });
     window.addEventListener('pagehide', flushOnExit);
     window.addEventListener('pageshow', start);
     window.addEventListener('storage', () => {
       if (!allowed() && visit) stop();
-      notifyPrivacy();
     });
     document.addEventListener('click', trackLink);
     document.addEventListener('auxclick', trackLink);

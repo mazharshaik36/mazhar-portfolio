@@ -472,6 +472,16 @@
   font-size: 7px;
 }
 
+.footer-privacy {
+  display: inline-flex;
+  min-height: 24px;
+  align-items: center;
+  color: var(--muted);
+  font-size: 11px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .footer-dot {
   color: var(--accent);
   padding: 0 4px;
