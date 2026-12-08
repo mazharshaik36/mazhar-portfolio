@@ -52,6 +52,41 @@ test('server sign-in guards dashboard and APIs; dashboard supports IST, session 
   await expectAnalyticsBranding(page);
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Traffic and engagement' })).toBeVisible();
+  const filterButtons = page.locator('.analytics-filter-buttons button');
+  const measureButtons = () =>
+    filterButtons.evaluateAll((elements) =>
+      elements.map((button) => {
+        const { x, top, bottom, width, height } = button.getBoundingClientRect();
+        const { padding, fontSize, fontWeight, borderRadius, justifyContent, alignItems } =
+          getComputedStyle(button);
+        return {
+          x,
+          top,
+          bottom,
+          width,
+          height,
+          padding,
+          fontSize,
+          fontWeight,
+          borderRadius,
+          justifyContent,
+          alignItems,
+        };
+      })
+    );
+  const [applyButton, resetButton] = await measureButtons();
+  expect(resetButton.top - applyButton.bottom).toBe(8);
+  expect(resetButton).toEqual({ ...applyButton, top: resetButton.top, bottom: resetButton.bottom });
+  expect(applyButton.justifyContent).toBe('center');
+  expect(applyButton.alignItems).toBe('center');
+  await filterButtons.evaluateAll((buttons) => {
+    buttons.forEach((button) => ((button as HTMLButtonElement).disabled = true));
+  });
+  expect(await measureButtons()).toEqual([applyButton, resetButton]);
+  await filterButtons.evaluateAll((buttons) => {
+    buttons.forEach((button) => ((button as HTMLButtonElement).disabled = false));
+  });
+
   const first = page.locator('.analytics-activity-row').first();
   await expect(first.locator('time')).toHaveText(/\d{2}:\d{2}:\d{2} [AP]M IST/);
   await expect(first).toContainText('Hyderabad, India');

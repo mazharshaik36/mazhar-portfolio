@@ -83,6 +83,30 @@ test('portfolio navigation, lazy workspace, keyboard focus, themes and responsiv
       return name.contains(document.elementFromPoint(x + width / 2, y + height / 2));
     })
   ).toBe(true);
+  const footer = page.locator('.content-footer');
+  const privacyLink = footer.getByRole('link', { name: 'Privacy', exact: true });
+  await expect(privacyLink).toHaveAttribute('href', '/privacy');
+  expect(
+    await footer.evaluate((element) => {
+      const credit = element.querySelector('.footer-meta > span')!.getBoundingClientRect();
+      const privacy = element.querySelector('.footer-privacy')!.getBoundingClientRect();
+      const name = element.querySelector('.footer-name')!.getBoundingClientRect();
+      const footerStyle = getComputedStyle(element);
+      const frame = element.getBoundingClientRect();
+      const center = (rect: DOMRect) => rect.top + rect.height / 2;
+      return {
+        ordered: credit.right <= privacy.left && privacy.right <= name.left,
+        centered:
+          Math.abs(center(credit) - center(privacy)) < 1 &&
+          Math.abs(center(credit) - center(name)) < 1,
+        aligned:
+          Math.abs(credit.left - (frame.left + parseFloat(footerStyle.paddingLeft))) < 1 &&
+          Math.abs(name.right - (frame.right - parseFloat(footerStyle.paddingRight))) < 1,
+        fits: element.scrollWidth <= element.clientWidth,
+      };
+    })
+  ).toEqual({ ordered: true, centered: true, aligned: true, fits: true });
+
   await launcher.focus();
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog');

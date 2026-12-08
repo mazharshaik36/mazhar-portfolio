@@ -61,8 +61,7 @@
   margin-bottom: 10px;
 }
 .analytics-actions,
-.analytics-status-actions,
-.analytics-filter-buttons {
+.analytics-status-actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -171,7 +170,9 @@
 }
 
 .analytics-filter-buttons {
-  align-self: end;
+  display: grid;
+  grid-auto-rows: 1fr;
+  gap: 8px;
 }
 .analytics-timeline {
   margin-bottom: 28px;

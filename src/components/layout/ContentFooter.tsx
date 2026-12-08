@@ -1,14 +1,21 @@
 function ContentFooter() {
   return (
     <footer className="content-footer">
-      <span>
-        DESIGNED & BUILT WITH INTENT <span className="footer-dot">·</span>{' '}
-        {new Date().getFullYear()}
+      <span className="footer-meta">
+        <span>
+          DESIGNED & BUILT WITH INTENT <span className="footer-dot">·</span>{' '}
+          {new Date().getFullYear()}
+        </span>
+        <span className="footer-privacy-group">
+          <span className="footer-dot" aria-hidden="true">
+            ·
+          </span>
+          <a className="footer-privacy" href="/privacy">
+            Privacy
+          </a>
+        </span>
       </span>
-      <span>MAZHAR HUSSAIN SHAIK</span>
-      <a className="footer-privacy" href="/privacy">
-        Privacy
-      </a>
+      <span className="footer-name">MAZHAR HUSSAIN SHAIK</span>
     </footer>
   );
 }

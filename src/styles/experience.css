@@ -464,12 +464,29 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  column-gap: 12px;
 
   border-top: 1px solid var(--line);
 
   color: var(--faint);
   font-size: 7px;
+}
+
+.footer-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.footer-privacy-group {
+  display: inline-flex;
+  align-items: center;
+}
+
+.footer-name {
+  margin-inline-start: auto;
+  text-align: end;
 }
 
 .footer-privacy {
