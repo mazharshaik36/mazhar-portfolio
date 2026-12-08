@@ -1,0 +1,137 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from '@playwright/test';
+
+test('server sign-in guards dashboard and APIs; dashboard supports IST, session details and CSV', async ({
+  page,
+  request,
+}) => {
+  const denied = await request.get('/api/analytics?action=events');
+  expect(denied.status()).toBe(401);
+  expect(denied.headers()['cache-control']).toContain('no-store');
+  const initial = await page.goto('/admin/analytics');
+  expect(initial?.status()).toBe(401);
+  expect(initial?.headers()['x-robots-tag']).toContain('noindex');
+  await page.getByLabel('Admin password').fill('fixture-password-for-browser-tests');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { name: 'Visitor activity' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Traffic and engagement' })).toBeVisible();
+  const first = page.locator('.analytics-activity-row').first();
+  await expect(first.locator('time')).toHaveText(/\d{2}:\d{2}:\d{2} [AP]M IST/);
+  await expect(first).toContainText('Hyderabad, India');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await expect(page.getByText('Page 2', { exact: true })).toBeVisible();
+  await expect(page.locator('.analytics-activity-row')).toHaveCount(3);
+  await page.getByRole('button', { name: 'Previous' }).click();
+  await expect(page.getByText('Page 1', { exact: true })).toBeVisible();
+  await first.locator('summary').press('Enter');
+  await expect(first.getByText('Session 11111111-1111-4111-8111-0000000007d0')).toBeVisible();
+  await expect(first.getByRole('button', { name: 'Load more session events' })).toBeVisible();
+
+  await page.getByLabel('Search activity').fill('unknown-test-value');
+  await page.getByRole('button', { name: 'Apply filters' }).click();
+  await expect(page.getByText('No activity matches these filters.')).toBeVisible();
+  await page.getByRole('button', { name: 'Reset' }).click();
+  await expect(first).toBeVisible();
+  await page.getByRole('button', { name: 'Exclude this browser' }).click();
+  await expect(
+    page.getByText('This browser is excluded after sign-out.', { exact: false })
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Re-enable tracking for this browser' }).click();
+  await expect(
+    page.getByText('Signed-in visits from this browser are excluded.', { exact: false })
+  ).toBeVisible();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export CSV' }).click();
+  expect((await download).suggestedFilename()).toMatch(/^portfolio-analytics-.*\.csv$/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  const result = await new AxeBuilder({ page }).include('.analytics-dashboard').analyze();
+  expect(result.violations.map((violation) => violation.id)).toEqual([]);
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByLabel('Admin password')).toBeVisible();
+  expect((await page.request.get('/api/analytics?action=summary')).status()).toBe(401);
+});
+
+test('portfolio sends one consented visit, tracks sections and excludes opted-out and GPC browsers', async ({
+  page,
+}) => {
+  const batches: {
+    visitor: string;
+    session: string;
+    events: { id: string; type: string; section: string }[];
+  }[] = [];
+  await page.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { value: false }));
+  await page.route('**/api/analytics?action=track', async (route) => {
+    batches.push(route.request().postDataJSON());
+    await route.fulfill({ status: 204 });
+  });
+  await page.goto('/?utm_source=linkedin&utm_campaign=ignore-person@example.com');
+  await expect(page.getByRole('button', { name: 'Explore with AI' })).toBeVisible();
+  expect(batches).toHaveLength(0);
+  await page.getByText('Analytics privacy', { exact: true }).click();
+  await page.getByRole('button', { name: 'Allow analytics' }).click();
+  await expect
+    .poll(() => batches.flatMap(({ events }) => events.map(({ type }) => type)))
+    .toEqual(['session_started', 'page_view', 'section_viewed']);
+  expect(JSON.stringify(batches)).not.toContain('ignore-person');
+  const first = batches[0];
+  await page.getByRole('tab', { name: 'Projects', exact: true }).click();
+  await expect
+    .poll(() => batches.flatMap(({ events }) => events.map(({ type, section }) => [type, section])))
+    .toContainEqual(['project_viewed', 'projects']);
+  const beforeReload = batches.flatMap(({ events }) => events).length;
+  await page.reload();
+  await expect
+    .poll(() => batches.flatMap(({ events }) => events).length)
+    .toBeGreaterThan(beforeReload);
+  const newest = batches.at(-1);
+  expect(newest?.visitor).toBe(first.visitor);
+  expect(newest?.session).toBe(first.session);
+  expect(
+    batches.flatMap(({ events }) => events).filter(({ type }) => type === 'session_started')
+  ).toHaveLength(1);
+  await page.getByText('Analytics privacy', { exact: true }).click();
+  await page.getByRole('button', { name: 'Turn off analytics' }).click();
+  expect(await page.evaluate(() => localStorage.getItem('portfolio.analytics.visitor'))).toBeNull();
+  const optOutCount = batches.length;
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'globalPrivacyControl', { value: true })
+  );
+  await page.reload();
+  await page.getByText('Analytics privacy', { exact: true }).click();
+  await expect(
+    page.getByText('Tracking is off because Global Privacy Control is enabled.')
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Allow analytics' })).toHaveCount(0);
+  expect(batches).toHaveLength(optOutCount);
+});
+
+test('engagement counts visible time and ignores an inactive tab', async ({ page }) => {
+  const updates: number[] = [];
+  await page.clock.install();
+  await page.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { value: false }));
+  await page.route('**/api/analytics?action=track', async (route) => {
+    const payload = route.request().postDataJSON() as {
+      events: { type: string; seconds?: number }[];
+    };
+    for (const event of payload.events)
+      if (event.type === 'engagement' && event.seconds) updates.push(event.seconds);
+    await route.fulfill({ status: 204 });
+  });
+  await page.goto('/');
+  await page.getByText('Analytics privacy', { exact: true }).click();
+  await page.getByRole('button', { name: 'Allow analytics' }).click();
+  await page.clock.fastForward(64_000);
+  await page.clock.runFor(2_000);
+  await expect.poll(() => updates.length).toBeGreaterThan(0);
+  expect(updates[0]).toBeGreaterThanOrEqual(59);
+
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await page.clock.runFor(2_000);
+  const count = updates.length;
+  await page.clock.fastForward(120_000);
+  expect(updates).toHaveLength(count);
+});

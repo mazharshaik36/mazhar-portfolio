@@ -1,0 +1,26 @@
+.portfolio-privacy {
+  padding: 0 16px 16px;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.portfolio-privacy summary {
+  width: fit-content;
+  cursor: pointer;
+  color: var(--accent);
+}
+
+.portfolio-privacy p {
+  max-width: 72ch;
+  margin: 0.75em 0;
+  line-height: 1.6;
+}
+
+.portfolio-privacy button {
+  padding: 0.55rem 0.85rem;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+  cursor: pointer;
+}

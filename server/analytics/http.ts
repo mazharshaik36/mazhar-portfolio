@@ -1,0 +1,363 @@
+import { isIP } from 'node:net';
+import { analyticsPath, dayMs } from '../../shared/analytics.ts';
+import {
+  adminCookie,
+  authSeconds,
+  checkSession,
+  cookieValue,
+  digest,
+  hasConsent,
+  issueSession,
+  ownerExcluded,
+  ownerPreference,
+  sameOrigin,
+  sessionCookieName,
+} from './auth.ts';
+import {
+  batchSchema,
+  describeAgent,
+  geolocation,
+  isRobot,
+  parseFilters,
+  readBody,
+  trafficSource,
+} from './input.ts';
+import { validPasswordHash, verifyPassword } from './password.ts';
+import { activityPage, csv, summarize } from './report.ts';
+import type { AnalyticsStore } from './store.ts';
+
+type Configuration = {
+  passwordHash: string;
+  secret: string;
+  enabled: boolean;
+  deployed: boolean;
+  retentionDays: number;
+};
+
+type Dependencies = {
+  config: Configuration;
+  store: (signal: AbortSignal) => AnalyticsStore;
+  shell: () => Promise<string>;
+  now?: () => number;
+  probe?: (signal: AbortSignal) => AnalyticsStore;
+};
+
+const privateHeaders = {
+  'Cache-Control': 'private, no-store, max-age=0',
+  Vary: 'Cookie',
+  'X-Robots-Tag': 'noindex, nofollow, noarchive',
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'same-origin',
+  'Content-Security-Policy':
+    "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+};
+
+function reply(body: string | null, status: number, headers: Record<string, string> = {}) {
+  return new Response(body, { status, headers: { ...privateHeaders, ...headers } });
+}
+
+function json(body: unknown, status = 200) {
+  return reply(JSON.stringify(body), status, { 'Content-Type': 'application/json; charset=utf-8' });
+}
+
+function error(message: string, status: number) {
+  return json({ error: message }, status);
+}
+
+function html(markup: string, status = 200) {
+  return reply(markup, status, { 'Content-Type': 'text/html; charset=utf-8' });
+}
+
+function loginPage(message = '', unavailable = false) {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
+<title>Visitor analytics sign-in</title><link rel="icon" href="/favicon.svg">
+<style>
+:root{color-scheme:dark;font:16px system-ui,sans-serif;background:#080b12;color:#f3f5fa}
+body{margin:0;padding:24px;min-height:100svh;box-sizing:border-box;display:grid;place-items:center}
+main{box-sizing:border-box;width:min(100%,440px);background:#111827;border:1px solid #2b3549;border-radius:24px;padding:clamp(22px,6vw,40px)}
+h1{margin:0 0 24px;font-size:clamp(24px,6vw,32px)}
+form{display:grid;gap:12px}
+p{line-height:1.5;color:#c0c8d8}
+input,button{font:inherit;padding:12px;border-radius:10px;width:100%;box-sizing:border-box}
+input{background:#080b12;color:#f3f5fa;border:1px solid #566581}
+button{background:#a7baff;color:#0a1230;border:0;font-weight:700;cursor:pointer}
+a{color:#afc2ff;display:inline-block;margin-top:24px}
+:focus-visible{outline:3px solid #a7baff;outline-offset:3px}
+</style></head><body><main><h1>Visitor analytics</h1>
+${message ? `<p role="alert">${message}</p>` : ''}
+${
+  unavailable
+    ? ''
+    : `<form action="${analyticsPath}" method="post"><label for="password">Admin password</label>
+<input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required>
+<button type="submit">Sign in</button></form>`
+}
+<a href="/">Back to portfolio</a></main></body></html>`;
+}
+
+export function dashboardShell(index: string) {
+  const assets = index.match(
+    /<(?:script type="module" crossorigin src="\/assets\/[^"]+"><\/script|link rel="(?:stylesheet|modulepreload)" crossorigin href="\/assets\/[^"]+")>/g
+  );
+  if (!assets?.some((tag) => tag.startsWith('<script'))) throw new Error('Missing built assets');
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#080b12">
+<title>Visitor analytics</title><link rel="icon" href="/favicon.svg">${assets.join('')}
+</head><body><div id="root"></div></body></html>`;
+}
+
+class InvalidBody extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function textBody(request: Request, limit: number) {
+  const text = await readBody(request, limit).catch(() => {
+    throw new InvalidBody(400, 'Invalid request body.');
+  });
+  if (text === undefined) throw new InvalidBody(413, 'Request too large.');
+  return text;
+}
+
+function mediaType(request: Request) {
+  return request.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+}
+
+async function jsonBody(request: Request, limit: number): Promise<unknown> {
+  if (mediaType(request) !== 'application/json') throw new InvalidBody(415, 'Expected JSON.');
+  const text = await textBody(request, limit);
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new InvalidBody(400, 'Invalid JSON.');
+  }
+}
+
+export function analyticsConfig(env: NodeJS.ProcessEnv): Configuration {
+  const raw = env.ANALYTICS_RETENTION_DAYS;
+  const retentionDays = raw && /^(?:[1-9]|[1-8][0-9]|90)$/.test(raw) ? Number(raw) : 90;
+  return {
+    passwordHash: env.ANALYTICS_ADMIN_PASSWORD_HASH ?? '',
+    secret: env.ANALYTICS_SESSION_SECRET ?? '',
+    deployed: env.VERCEL === '1',
+    enabled:
+      env.VERCEL === '1' &&
+      env.VERCEL_ENV === 'production' &&
+      env.ANALYTICS_ENABLED === 'true' &&
+      Boolean(env.UPSTASH_REDIS_REST_URL && env.UPSTASH_REDIS_REST_TOKEN),
+    retentionDays,
+  };
+}
+
+export function analyticsHandler({
+  config,
+  store: connect,
+  shell,
+  probe,
+  now: clock = Date.now,
+}: Dependencies) {
+  const configured = /^[a-f0-9]{64}$/.test(config.secret) && validPasswordHash(config.passwordHash);
+
+  return async function handle(request: Request) {
+    const now = clock();
+    const url = new URL(request.url);
+    const page =
+      url.pathname.replace(/\/$/, '') === analyticsPath || url.searchParams.get('page') === '1';
+    const action = page
+      ? request.method === 'POST'
+        ? 'login'
+        : 'page'
+      : url.searchParams.get('action');
+    const secure = config.deployed || url.protocol === 'https:';
+    const allowedMethod = ['login', 'logout', 'track', 'preference', 'probe'].includes(action ?? '')
+      ? 'POST'
+      : 'GET';
+    if (request.method !== allowedMethod) {
+      return reply(null, 405, { Allow: allowedMethod });
+    }
+    if (allowedMethod === 'POST' && !sameOrigin(request)) return error('Forbidden origin.', 403);
+    if (url.search.length > 2048) return error('Invalid query.', 400);
+
+    const token = cookieValue(request, sessionCookieName(secure));
+    const sessionKey = configured ? checkSession(token, config.secret, now) : undefined;
+    const address = config.deployed
+      ? request.headers.get('x-vercel-forwarded-for')?.split(',')[0].trim()
+      : undefined;
+    const rateAddress = address && isIP(address) ? address : 'unknown';
+    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(20_000)]);
+    try {
+      if (action === 'track') {
+        if (
+          !config.enabled ||
+          !configured ||
+          sessionKey ||
+          !hasConsent(request) ||
+          isRobot(request)
+        ) {
+          return reply(null, 204);
+        }
+        const parsed = batchSchema.safeParse(await jsonBody(request, 8192));
+        if (!parsed.success) return error('Invalid analytics event.', 400);
+        const { events, visitor, session, landing, referrer, utmSource, utmMedium, utmCampaign } =
+          parsed.data;
+        const attributes = {
+          visitor,
+          session,
+          landing,
+          referrer,
+          utmSource,
+          utmMedium,
+          utmCampaign,
+          source: trafficSource(parsed.data),
+          timestamp: now,
+          ...describeAgent(request.headers.get('user-agent') ?? ''),
+          ...geolocation(request, config.deployed),
+        };
+        const written = await connect(signal).track(
+          events.map(({ id, type, section, project, seconds }) => ({
+            id,
+            type,
+            section,
+            project,
+            seconds,
+            ...attributes,
+          })),
+          digest(config.secret, `rate-ingestion:${Math.floor(now / dayMs)}`, rateAddress),
+          config.retentionDays
+        );
+        return written ? reply(null, 204) : reply(null, 429, { 'Retry-After': '60' });
+      }
+
+      if (action === 'login') {
+        if (!configured) {
+          return page
+            ? html(loginPage('Analytics is unavailable.', true), 503)
+            : error('Analytics is unavailable.', 503);
+        }
+        const store = connect(signal);
+        if (!(await store.allowLogin(digest(config.secret, 'rate-login', rateAddress)))) {
+          return page
+            ? html(loginPage('Too many sign-in attempts. Try again in 15 minutes.'), 429)
+            : reply(JSON.stringify({ error: 'Too many sign-in attempts.' }), 429, {
+                'Content-Type': 'application/json',
+                'Retry-After': '900',
+              });
+        }
+        const body =
+          page && mediaType(request) === 'application/x-www-form-urlencoded'
+            ? new URLSearchParams(await textBody(request, 2048)).get('password')
+            : ((await jsonBody(request, 2048)) as { password?: unknown } | null)?.password;
+        if (typeof body !== 'string' || !(await verifyPassword(body, config.passwordHash))) {
+          return page ? html(loginPage('Invalid password.'), 401) : error('Invalid password.', 401);
+        }
+        const session = issueSession(config.secret, now);
+        await store.saveSession(session.key, authSeconds);
+        if (sessionKey) await store.removeSession(sessionKey);
+        const headers = { 'Set-Cookie': adminCookie(session.token, authSeconds, secure) };
+        return page
+          ? reply(null, 303, { ...headers, Location: analyticsPath })
+          : reply(null, 204, headers);
+      }
+
+      if (
+        !['page', 'summary', 'events', 'export', 'logout', 'preference', 'probe'].includes(
+          action ?? ''
+        )
+      ) {
+        return error('Not found.', 404);
+      }
+      if (!configured && page) return html(loginPage('Analytics is unavailable.', true), 503);
+      const store = sessionKey ? connect(signal) : undefined;
+      if (!sessionKey || !store || !(await store.hasSession(sessionKey))) {
+        return page ? html(loginPage(), 401) : error('Authentication required.', 401);
+      }
+      if (action === 'page') return html(await shell());
+      if (action === 'logout') {
+        await store.removeSession(sessionKey);
+        return reply(null, 204, { 'Set-Cookie': adminCookie('', 0, secure) });
+      }
+      if (action === 'preference') {
+        const body = (await jsonBody(request, 256)) as { excluded?: unknown } | null;
+        if (typeof body?.excluded !== 'boolean') return error('Invalid browser preference.', 400);
+        return reply(null, 204, { 'Set-Cookie': ownerPreference(body.excluded, secure) });
+      }
+
+      if (action === 'probe') {
+        if (!probe || !config.enabled) return error('The analytics probe is unavailable.', 503);
+        const synthetic = probe(signal);
+        const id = crypto.randomUUID();
+        const session = crypto.randomUUID();
+        const batch = batchSchema.parse({
+          visitor: crypto.randomUUID(),
+          session,
+          landing: 'overview',
+          referring: 'direct',
+          events: [{ id, type: 'page_view', section: 'overview' }],
+        });
+        const { visitor, landing, events } = batch;
+        const row = {
+          ...events[0],
+          id,
+          type: 'page_view',
+          section: 'overview',
+          visitor,
+          session,
+          landing: landing ?? 'overview',
+          device: 'Unknown',
+          source: trafficSource(batch),
+          timestamp: now,
+        } as const;
+        if (!(await synthetic.track([row], 'synthetic', 1)))
+          return error('The analytics probe is rate limited.', 429);
+        for await (const { event } of synthetic.read({ start: now, end: now + 1, session })) {
+          if (event.id === id && event.timestamp === now) return json({ id, timestamp: now });
+        }
+        return error('The isolated event could not be verified.', 503);
+      }
+
+      const asOf = url.searchParams.has('asOf') ? Number(url.searchParams.get('asOf')) : now;
+      if (!Number.isSafeInteger(asOf) || asOf > now || now - asOf > 3_600_000) {
+        return error('This result has expired. Refresh the dashboard to continue.', 400);
+      }
+      const filters = parseFilters(url.searchParams, asOf);
+      if (!filters) return error('Choose a valid date range of up to 90 days.', 400);
+      if (action === 'summary') {
+        return json(
+          await summarize(store, filters, now, {
+            retentionDays: config.retentionDays,
+            trackingEnabled: config.enabled,
+            excluded: ownerExcluded(request),
+          })
+        );
+      }
+      const result = await activityPage(
+        store,
+        filters,
+        now,
+        config.retentionDays,
+        action === 'export' ? 500 : 40
+      );
+      if (action === 'export') {
+        return reply(csv(result.events, !filters.cursor), 200, {
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Disposition': 'attachment; filename="portfolio-analytics.csv"',
+          'X-Analytics-Next': result.next ?? '',
+          'X-Analytics-As-Of': String(asOf),
+        });
+      }
+      return json({ ...result, asOf });
+    } catch (cause) {
+      if (cause instanceof InvalidBody) return error(cause.message, cause.status);
+      console.error('Analytics service unavailable', { action });
+      return page
+        ? html(loginPage('Analytics is temporarily unavailable.', true), 503)
+        : error('Analytics is temporarily unavailable.', 503);
+    }
+  };
+}

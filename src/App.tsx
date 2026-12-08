@@ -1,5 +1,7 @@
-import { Analytics } from '@vercel/analytics/react';
 import { useEffect, useState } from 'react';
+import type { CapturedEvent, Project } from '../shared/analytics';
+import { updateAnalyticsLocation } from './analytics/tracker';
+import PrivacyControls from './analytics/PrivacyControls';
 import { experience, projects, tabs, type Tab } from './data/portfolio';
 
 import Topbar from './components/layout/Topbar';
@@ -94,6 +96,13 @@ function App() {
   const activeProject = projects[selectedProject];
   const activeJob = experience[selectedJob];
 
+  useEffect(() => {
+    updateAnalyticsLocation(
+      activeTab.toLowerCase() as CapturedEvent['section'],
+      activeTab === 'Projects' || showCaseStudy ? (activeProject.id as Project) : undefined,
+    );
+  }, [activeTab, activeProject.id, showCaseStudy]);
+
   return (
     <main className="portfolio-shell">
       <div className="ambient ambient-one" />
@@ -132,9 +141,9 @@ function App() {
           />
 
           <ContentFooter />
+          <PrivacyControls />
         </section>
       </section>
-      {import.meta.env.VITE_VERCEL_ENV === 'production' && <Analytics />}
     </main>
   );
 }

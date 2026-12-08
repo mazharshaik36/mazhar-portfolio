@@ -79,3 +79,18 @@ Open **Explore with AI** to ask career questions, compare a job description with
 Use Node.js 24 and run `npm ci` to install dependencies. `npm run dev` serves the frontend and local AI API. Copy the placeholder keys from `.env.example` into an ignored `.env.local` and configure Gemini and Upstash to use the AI tools. Use `npx vercel dev` when testing Vercel’s function runtime locally.
 
 Run `npm run lint`, `npm test`, `npm run build` and `npm run test:e2e` to verify the project. Browser tests use Chrome and a Vite preview server. See the architecture documentation for deployment settings, safeguards and operating limits. [AI architecture](docs/AI_ARCHITECTURE.md)
+
+## Private visitor analytics
+
+Open `/admin/analytics` on the deployed site and sign in with the analytics admin password.
+The dashboard shows exact server-received times in IST, session journeys, charts and filtered CSV downloads.
+Use **Exclude this browser** to keep this browser excluded after signing out.
+
+Run `npm run analytics:credentials` in a private terminal to generate a password, password hash and session secret.
+Store the password in a password manager. Set `ANALYTICS_ADMIN_PASSWORD_HASH` and `ANALYTICS_SESSION_SECRET`
+as production secrets in Vercel, then set `ANALYTICS_ENABLED=true` and redeploy. Analytics reuses the
+existing Upstash variables. Retention defaults to 90 days and can be set with `ANALYTICS_RETENTION_DAYS`.
+Visitors choose whether to participate via **Analytics privacy** in the portfolio footer.
+
+See the architecture documentation for local tests, metrics, privacy, limits and rollback.
+[Analytics architecture](docs/ANALYTICS_ARCHITECTURE.md)

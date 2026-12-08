@@ -1,3 +1,4 @@
+import { track } from '../../analytics/tracker';
 import AILauncher from '../ai/AILauncher';
 import { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
@@ -127,7 +128,10 @@ function Topbar({ theme, onToggleTheme }: TopbarProps) {
             aria-controls={
                 showHeaderContact ? 'header-contact-reveal' : undefined
               }
-            onClick={() => setShowHeaderContact((visible) => !visible)}
+            onClick={() => {
+              if (!showHeaderContact) track('contact_clicked');
+              setShowHeaderContact((visible) => !visible);
+            }}
           >
             LET'S TALK
             <ArrowUpRight size={14} aria-hidden="true" />
@@ -161,7 +165,7 @@ function Topbar({ theme, onToggleTheme }: TopbarProps) {
                   <ArrowUpRight size={13} aria-hidden="true" />
                 </a>
 
-                <a href="mailto:smazhar536@gmail.com" className="contact-method">
+                <a href="mailto:smazhar536@gmail.com" className="contact-method" data-analytics="email_clicked">
                   <Mail size={17} aria-hidden="true" />
                   <span className="contact-method-copy">
                     <small>EMAIL</small>

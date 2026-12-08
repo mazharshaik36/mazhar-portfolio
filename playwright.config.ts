@@ -23,7 +23,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'npm run preview -- --host localhost --port 4173 --strictPort',
+    command: 'node tests/analytics-browser-server.mjs',
     url: 'http://localhost:4173',
   },
 });

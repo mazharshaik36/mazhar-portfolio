@@ -1,3 +1,4 @@
+import { track } from '../../analytics/tracker';
 import { lazy, Suspense, useRef, useState } from 'react';
 import { ArrowUpRight, Sparkles } from 'lucide-react';
 import './ai.css';
@@ -18,6 +19,7 @@ export default function AILauncher() {
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => {
+          track('ai_opened');
           setLoaded(true);
           setOpen(true);
         }}

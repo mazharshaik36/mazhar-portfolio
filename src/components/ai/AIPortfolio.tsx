@@ -1,3 +1,4 @@
+import { track } from '../../analytics/tracker';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Sparkles, Bot, Search, X, ArrowUp, ArrowUpRight, Mic, Square } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
@@ -195,6 +196,13 @@ export default function AIPortfolio({ open, onClose }: { open: boolean; onClose:
 
   async function submit(next: Attempt) {
     if (active.current || !next.query.trim()) return;
+    track(
+      next.mode === 'chat'
+        ? 'ai_interaction'
+        : next.mode === 'search'
+          ? 'semantic_search_started'
+          : 'role_fit_started'
+    );
     voice.cancel();
     const controller = new AbortController();
     active.current = controller;

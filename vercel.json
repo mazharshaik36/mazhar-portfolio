@@ -3,6 +3,20 @@
   "functions": {
     "api/ai.ts": {
       "supportsCancellation": true
+    },
+    "api/analytics.ts": {
+      "includeFiles": "dist/index.html",
+      "maxDuration": 25
     }
-  }
+  },
+  "rewrites": [
+    {
+      "source": "/admin/analytics",
+      "destination": "/api/analytics?page=1"
+    },
+    {
+      "source": "/admin/analytics/",
+      "destination": "/api/analytics?page=1"
+    }
+  ]
 }

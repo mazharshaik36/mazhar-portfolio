@@ -39,6 +39,7 @@ function ProfilePanel() {
         <a
           className="text-action resume-download"
           href="/resume.docx"
+          data-analytics="resume_download_click"
           download="Mazhar_Hussain_Shaik_Resume.docx"
           aria-label="Download resume in Word format"
           title="Download resume (.docx)"
@@ -73,6 +74,7 @@ function ProfilePanel() {
         <div className="socials">
           <a
             href="https://github.com/mazharshaik36"
+            data-analytics="github_clicked"
             target="_blank"
             rel="noopener noreferrer"
             aria-label="GitHub profile (opens in a new tab)"
@@ -83,6 +85,7 @@ function ProfilePanel() {
 
           <a
             href="https://www.linkedin.com/in/smazhar536"
+            data-analytics="linkedin_clicked"
             target="_blank"
             rel="noopener noreferrer"
             aria-label="LinkedIn profile (opens in a new tab)"
