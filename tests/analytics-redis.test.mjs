@@ -8,6 +8,9 @@ import { setTimeout } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { Redis } from '@upstash/redis';
 import { createStore } from '../server/analytics/store.ts';
+import { randomUUID } from 'node:crypto';
+import { createObservabilityStore } from '../server/observability/store.ts';
+import { hourMs, observabilityConfig, tracesPerDay } from '../server/observability/config.ts';
 import { dayMs } from '../shared/analytics.ts';
 import { activity, id } from './analytics-fixtures.mjs';
 
@@ -69,6 +72,69 @@ test(
     );
     const store = createStore(redis, 'isolated-test');
     const timestamp = Date.now();
+    const config = observabilityConfig({});
+    const health = createObservabilityStore(redis, config, 'isolated-observability');
+    const trace = (index) => ({
+      id: randomUUID(),
+      at: timestamp + index,
+      endpoint: 'portfolio-ai',
+      method: 'POST',
+      status: 200,
+      duration: 95,
+      outcome: 'success',
+      error: 'none',
+      fallback: false,
+      deployment: null,
+      dependencies: 1,
+      spans: [
+        {
+          id: '1',
+          parent: 'request',
+          operation: 'gemini-embed',
+          service: 'gemini',
+          offset: 8,
+          duration: 23,
+          outcome: 'success',
+          error: 'none',
+          model: 'gemini-embedding-001',
+          tokens: { input: 10 },
+        },
+      ],
+    });
+    const samples = Array.from({ length: tracesPerDay + 1 }, (_, index) =>
+      trace(index - tracesPerDay)
+    );
+    // Keep the eviction fixture in one UTC bucket even when the suite starts just after midnight.
+    const fixtureDay = Math.floor(timestamp / dayMs);
+    const storedAt = fixtureDay * dayMs + 10_000;
+    for (let index = 0; index < samples.length; index++) samples[index].at = storedAt + index;
+    for (let index = 0; index < samples.length; index += 12) {
+      await Promise.all(
+        samples.slice(index, index + 12).map((sample) => health.record(sample, true))
+      );
+    }
+    const observed = await health.buckets(storedAt, storedAt + hourMs);
+    assert.equal(observed[0].cells['r|portfolio-ai|POST|200|success|none'].count, tracesPerDay + 1);
+    assert.equal((await health.traces(storedAt, storedAt + 1000)).length, tracesPerDay);
+    assert.equal(await health.trace(samples[0].id, storedAt), null);
+    assert.equal((await health.trace(samples.at(-1).id, storedAt))[0].tokens.input, 10);
+    assert.equal((await health.observations()).gemini.outcome, 'success');
+    assert.equal(
+      (await command(['HLEN', 'isolated-observability:trace-details:' + fixtureDay])).result,
+      tracesPerDay
+    );
+    const check = { target: 'frontend', at: storedAt, ok: true, duration: 73 };
+    assert.equal(await health.check(check), true);
+    assert.equal(await health.check(check), false);
+    assert.deepEqual(await health.checks(storedAt, storedAt + 100), [check]);
+    await Promise.all(
+      ['first', 'second', 'third'].map((entry) =>
+        health.edit(timestamp, (state) => {
+          state.errors[entry] = { state: 'acknowledged', at: timestamp };
+        })
+      )
+    );
+    assert.equal(Object.keys((await health.state(timestamp)).errors).length, 3);
     const campaign = {
       id: id(404),
       name: 'Fixture',

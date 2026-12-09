@@ -39,6 +39,7 @@ import { campaignRecords, campaignsCsv, mutateCampaign } from './campaigns.ts';
 import { cachedReport, normalizedReportKey, paginate, sessionRecords } from './intelligence.ts';
 import { defaultInsightMinimum, generateInsights } from './insights.ts';
 import type { AnalyticsStore } from './store.ts';
+import { markRequest, operationSpan, syncSpan } from '../observability/instrument.ts';
 
 type Configuration = {
   passwordHash: string;
@@ -55,6 +56,7 @@ type Dependencies = {
   shell: () => Promise<string>;
   now?: () => number;
   probe?: (signal: AbortSignal) => AnalyticsStore;
+  health?: (request: Request, action: 'health' | 'health-write', now: number) => Promise<Response>;
 };
 
 const privateHeaders = {
@@ -73,7 +75,9 @@ function reply(body: string | null, status: number, headers: Record<string, stri
 }
 
 function json(body: unknown, status = 200) {
-  return reply(JSON.stringify(body), status, { 'Content-Type': 'application/json; charset=utf-8' });
+  return syncSpan('response-serialization', () =>
+    reply(JSON.stringify(body), status, { 'Content-Type': 'application/json; charset=utf-8' })
+  );
 }
 
 function error(message: string, status: number) {
@@ -209,6 +213,7 @@ export function analyticsHandler({
   store: connect,
   shell,
   probe,
+  health,
   now: clock = Date.now,
 }: Dependencies) {
   const configured = /^[a-f0-9]{64}$/.test(config.secret) && validPasswordHash(config.passwordHash);
@@ -233,6 +238,7 @@ export function analyticsHandler({
       'probe',
       'campaign-write',
       'insights',
+      'health-write',
     ].includes(action ?? '')
       ? 'POST'
       : 'GET';
@@ -243,7 +249,9 @@ export function analyticsHandler({
     if (url.search.length > 2048) return error('Invalid query.', 400);
 
     const token = cookieValue(request, sessionCookieName(secure));
-    const sessionKey = configured ? checkSession(token, config.secret, now) : undefined;
+    const sessionKey = configured
+      ? syncSpan('authentication', () => checkSession(token, config.secret, now))
+      : undefined;
     const address = config.deployed
       ? request.headers.get('x-vercel-forwarded-for')?.split(',')[0].trim()
       : undefined;
@@ -260,7 +268,8 @@ export function analyticsHandler({
         );
         if (action === 'policy') return json({ policy });
         if (!trackingAllowed(policy, cookieValue(request, consentCookie))) return reply(null, 204);
-        const parsed = batchSchema.safeParse(await jsonBody(request, 8192));
+        const input = await jsonBody(request, 8192);
+        const parsed = syncSpan('request-validation', () => batchSchema.safeParse(input));
         if (!parsed.success) return error('Invalid analytics event.', 400);
         const {
           events,
@@ -308,6 +317,7 @@ export function analyticsHandler({
 
       if (action === 'login') {
         if (!configured) {
+          markRequest('configuration');
           return page
             ? html(loginPage('Analytics is unavailable.', true), 503)
             : error('Analytics is unavailable.', 503);
@@ -325,7 +335,10 @@ export function analyticsHandler({
           page && mediaType(request) === 'application/x-www-form-urlencoded'
             ? new URLSearchParams(await textBody(request, 2048)).get('password')
             : ((await jsonBody(request, 2048)) as { password?: unknown } | null)?.password;
-        if (typeof body !== 'string' || !(await verifyPassword(body, config.passwordHash))) {
+        if (
+          typeof body !== 'string' ||
+          !(await operationSpan('authentication', () => verifyPassword(body, config.passwordHash)))
+        ) {
           return page ? html(loginPage('Invalid password.'), 401) : error('Invalid password.', 401);
         }
         const session = issueSession(config.secret, now);
@@ -354,16 +367,30 @@ export function analyticsHandler({
           'campaign-export',
           'campaign-write',
           'insights',
+          'health',
+          'health-write',
         ].includes(action ?? '')
       ) {
         return error('Not found.', 404);
       }
-      if (!configured && page) return html(loginPage('Analytics is unavailable.', true), 503);
+      if (!configured && page) {
+        markRequest('configuration');
+        return html(loginPage('Analytics is unavailable.', true), 503);
+      }
       const store = sessionKey ? connect(signal) : undefined;
-      if (!sessionKey || !store || !(await store.hasSession(sessionKey))) {
+      if (
+        !sessionKey ||
+        !store ||
+        !(await operationSpan('authentication', () => store.hasSession(sessionKey)))
+      ) {
         return page ? html(loginPage(), 401) : error('Authentication required.', 401);
       }
       if (action === 'page') return html(await shell());
+      if (action === 'health' || action === 'health-write') {
+        return health
+          ? await health(request, action, now)
+          : error('System Health is unavailable.', 503);
+      }
       if (action === 'logout') {
         await store.removeSession(sessionKey);
         return reply(null, 204, { 'Set-Cookie': adminCookie('', 0, secure) });
@@ -473,10 +500,12 @@ export function analyticsHandler({
             typeof insightInput.regenerate !== 'boolean')
         )
           return error('Invalid insights request.', 400);
-        const report = await cachedReport(store, filters, now, flags, {
-          fresh: params.get('fresh') === '1' || (action === 'campaigns' && !params.has('asOf')),
-          pinned: action === 'campaigns' && params.has('asOf'),
-        });
+        const report = await operationSpan('analytics-aggregation', () =>
+          cachedReport(store, filters, now, flags, {
+            fresh: params.get('fresh') === '1' || (action === 'campaigns' && !params.has('asOf')),
+            pinned: action === 'campaigns' && params.has('asOf'),
+          })
+        );
         if (action === 'report') return json(report);
         if (action === 'insights') {
           const result = await generateInsights(
@@ -521,7 +550,9 @@ export function analyticsHandler({
         );
       }
       if (action === 'summary') {
-        return json(await summarize(store, filters, now, flags));
+        return json(
+          await operationSpan('analytics-aggregation', () => summarize(store, filters, now, flags))
+        );
       }
       const result = await activityPage(
         store,

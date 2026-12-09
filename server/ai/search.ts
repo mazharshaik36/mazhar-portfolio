@@ -1,3 +1,4 @@
+import { cacheSample } from '../observability/instrument.ts';
 import { createHash } from 'node:crypto';
 import type { Redis } from '@upstash/redis';
 import { embed, embeddingModel, cosineSimilarity } from './gemini.ts';
@@ -52,14 +53,15 @@ export async function search(query: string, redis: Redis, signal: AbortSignal) {
     .digest('hex');
   const key = 'portfolio:retrieval-v3:' + fingerprint;
   const cached = await redis.get<number[][]>(key).catch(() => null);
-  let vectors = cached;
-  if (
-    !Array.isArray(vectors) ||
-    vectors.length !== sources.length ||
-    !vectors.every(
+  const cacheHit =
+    Array.isArray(cached) &&
+    cached.length === sources.length &&
+    cached.every(
       (vector) => Array.isArray(vector) && vector.length === 256 && vector.every(Number.isFinite)
-    )
-  ) {
+    );
+  cacheSample(cacheHit);
+  let vectors = cached;
+  if (!cacheHit) {
     vectors = [];
     for (let i = 0; i < sources.length; i += 40) {
       const batch = sources.slice(i, i + 40).map(({ title, text }) => title + '\n' + text);

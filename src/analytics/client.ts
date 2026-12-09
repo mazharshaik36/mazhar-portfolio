@@ -12,7 +12,14 @@ export type Preferences = {
   view: VisitorsView;
 };
 export type WorkspaceSection =
-  'overview' | 'visitors' | 'engagement' | 'traffic' | 'campaigns' | 'insights' | 'settings';
+  | 'overview'
+  | 'visitors'
+  | 'engagement'
+  | 'traffic'
+  | 'campaigns'
+  | 'insights'
+  | 'system-health'
+  | 'settings';
 export type SectionProps = {
   range: DateRange;
   revision: number;
@@ -97,7 +104,7 @@ export function post(
   });
 }
 
-export async function downloadCsv(action: 'export' | 'campaign-export', query: string) {
+export async function downloadCsv(action: 'export' | 'campaign-export' | 'health', query: string) {
   const params = new URLSearchParams(query);
   const parts = ['\uFEFF'];
   let next: string | null;
@@ -114,7 +121,11 @@ export async function downloadCsv(action: 'export' | 'campaign-export', query: s
   const link = document.createElement('a');
   link.href = url;
   link.download =
-    (action === 'export' ? 'portfolio-analytics-' : 'portfolio-campaigns-') +
+    (action === 'export'
+      ? 'portfolio-analytics-'
+      : action === 'health'
+        ? 'portfolio-operational-errors-'
+        : 'portfolio-campaigns-') +
     istDate(Date.now()) +
     '.csv';
   link.click();

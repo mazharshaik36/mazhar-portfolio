@@ -152,7 +152,7 @@ export function ExportButton({
   action,
   query,
 }: {
-  action: 'export' | 'campaign-export';
+  action: 'export' | 'campaign-export' | 'health';
   query: string;
 }) {
   const [busy, setBusy] = useState(false);

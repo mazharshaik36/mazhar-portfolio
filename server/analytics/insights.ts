@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { generateStructured } from '../ai/gemini.ts';
+import { markRequest, providerError } from '../observability/instrument.ts';
 import { istDate } from '../../shared/analytics.ts';
 import { funnelStages, insightRecommendations, insightTopics } from '../../shared/intelligence.ts';
 import type {
@@ -232,7 +233,10 @@ export async function generateInsights(
     recommendations: allowed.slice(0, 4),
   };
 
-  if (acquired === 'limited') return result;
+  if (acquired === 'limited') {
+    markRequest('limited', true);
+    return result;
+  }
   try {
     if (!regenerate) {
       const cached = await store.cacheRead(cacheKey);
@@ -259,7 +263,19 @@ export async function generateInsights(
         ),
         recommendations,
       };
-    } catch {
+    } catch (error) {
+      markRequest(
+        providerError(
+          error,
+          typeof error === 'object' &&
+            error !== null &&
+            'status' in error &&
+            typeof error.status === 'number'
+            ? error.status
+            : undefined
+        ),
+        true
+      );
       // A provider timeout, quota response or invalid output falls back to supported facts.
     }
     if (!signal.aborted)

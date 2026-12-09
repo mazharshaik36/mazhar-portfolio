@@ -2,6 +2,7 @@ import { Redis } from '@upstash/redis';
 import { dayMs } from '../../shared/analytics.ts';
 import type { Activity } from '../../shared/analytics.ts';
 import type { Campaign } from '../../shared/intelligence.ts';
+import { cacheSample, observeRedis } from '../observability/instrument.ts';
 
 export type PendingActivity = Omit<Activity, 'visitorType'>;
 export type IndexedActivity = { cursor: string; event: Activity };
@@ -274,6 +275,7 @@ export function createStore(
     },
     async cacheRead(suffix) {
       const value = await redis.get<unknown>(key(suffix));
+      cacheSample(value !== null && value !== undefined);
       if (value === null || value === undefined) return null;
       return typeof value === 'string' ? value : JSON.stringify(value);
     },
@@ -299,5 +301,7 @@ export function connectStore(signal: AbortSignal, probe = false) {
     retry: false,
     automaticDeserialization: false,
   });
-  return probe ? createStore(redis, 'portfolio-analytics-probe-v1', 60) : createStore(redis);
+  return probe
+    ? createStore(redis, 'portfolio-analytics-probe-v1', 60)
+    : createStore(observeRedis(redis));
 }

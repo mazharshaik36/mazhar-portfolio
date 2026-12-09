@@ -6,6 +6,15 @@ import { sources, sourceLinks } from '../server/ai/knowledge.ts';
 import { generateStructured, streamAnswer, GeminiError } from '../server/ai/gemini.ts';
 import { durations, engineeringRoles } from '../server/ai/experience.ts';
 import { lexicalScore, rankSearch, search } from '../server/ai/search.ts';
+import {
+  currentTraceId,
+  instrumentRequest,
+  markRequest,
+  observeRedis,
+  providerError,
+  syncSpan,
+} from '../server/observability/instrument.ts';
+import { productionRecorder } from '../server/observability/runtime.ts';
 
 const maxBytes = 64 * 1024;
 const schema = z
@@ -50,10 +59,13 @@ const grounding =
 
 const headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
 const json = (data: object, status = 200, extra?: Record<string, string>) =>
-  Response.json(data, { status, headers: { ...headers, ...extra } });
+  syncSpan('response-serialization', () =>
+    Response.json(data, { status, headers: { ...headers, ...extra } })
+  );
 
 const usageLimit = 'The AI usage limit has been reached.';
 const quotaFallback = (mode: 'chat' | 'fit' | 'search', query: string) => {
+  markRequest('none', true);
   const unavailable = {
     chat: ' An AI answer could not be generated.',
     fit: ' An AI role assessment could not be generated.',
@@ -94,6 +106,7 @@ async function readBody(request: Request) {
 
 function failure(error: unknown, requestId: string) {
   const status = error instanceof GeminiError ? error.status : 503;
+  markRequest(providerError(error, error instanceof GeminiError ? status : undefined));
   console.error(JSON.stringify({ event: 'portfolio_ai_error', requestId, upstreamStatus: status }));
   return status === 429
     ? 'AI provider quota reached. Try again later.'
@@ -161,8 +174,8 @@ function chatResponse(
   });
 }
 
-export async function POST(request: Request) {
-  const requestId = crypto.randomUUID();
+async function post(request: Request) {
+  const requestId = currentTraceId() ?? crypto.randomUUID();
   if (
     request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json'
   )
@@ -175,24 +188,28 @@ export async function POST(request: Request) {
   } catch {
     return json({ error: 'Invalid JSON.' }, 400);
   }
-  const parsed = schema.safeParse(body);
+  const parsed = syncSpan('request-validation', () => schema.safeParse(body));
   if (!parsed.success) return json({ error: 'Invalid query or conversation history.' }, 400);
   const { mode, query, history } = parsed.data;
   if (
     !process.env.GEMINI_API_KEY ||
     !process.env.UPSTASH_REDIS_REST_URL ||
     !process.env.UPSTASH_REDIS_REST_TOKEN
-  )
+  ) {
+    markRequest('configuration', mode === 'search');
     return mode === 'search'
       ? keywordSearch(query)
       : json({ error: 'AI service is not configured.' }, 503);
+  }
 
   const signal = AbortSignal.any([request.signal, AbortSignal.timeout(25000)]);
   try {
-    const redis = Redis.fromEnv({
-      signal: () => AbortSignal.any([signal, AbortSignal.timeout(3500)]),
-      retry: false,
-    });
+    const redis = observeRedis(
+      Redis.fromEnv({
+        signal: () => AbortSignal.any([signal, AbortSignal.timeout(3500)]),
+        retry: false,
+      })
+    );
     const client =
       request.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
     const clientLimit = new Ratelimit({
@@ -252,6 +269,7 @@ export async function POST(request: Request) {
       return json(quotaFallback(mode, query));
     }
     if (mode === 'search' && !request.signal.aborted) {
+      markRequest('none', true);
       return keywordSearch(query);
     }
     return json(
@@ -260,3 +278,5 @@ export async function POST(request: Request) {
     );
   }
 }
+
+export const POST = instrumentRequest(post, () => 'portfolio-ai', productionRecorder());

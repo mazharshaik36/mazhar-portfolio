@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { readFrames } from '../../shared/ai.ts';
+import { beginSpan, providerError, usageMetadata } from '../observability/instrument.ts';
 
 export class GeminiError extends Error {
   readonly status: number;
@@ -70,17 +71,53 @@ const generationModel = () => process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite
 export const embeddingModel = () => process.env.GEMINI_EMBEDDING_MODEL || 'gemini-embedding-001';
 
 export async function* streamAnswer(system: string, input: unknown, signal: AbortSignal) {
-  const response = await request(
-    generationModel(),
-    'streamGenerateContent?alt=sse',
-    generationBody(system, input, { maxOutputTokens: 1400 }),
-    signal
-  );
-  if (!response.body) throw new Error('Missing Gemini stream');
-  for await (const line of readFrames(response.body, '\n')) {
-    if (!line.startsWith('data:')) continue;
-    const delta = extract(JSON.parse(line.slice(5)));
-    if (delta) yield delta;
+  const model = generationModel();
+  const span = beginSpan('gemini-stream', 'gemini', model);
+  let tokens: ReturnType<typeof usageMetadata>;
+  try {
+    const response = await request(
+      model,
+      'streamGenerateContent?alt=sse',
+      generationBody(system, input, { maxOutputTokens: 1400 }),
+      signal
+    );
+    if (!response.body) throw new Error('Missing Gemini stream');
+    for await (const line of readFrames(response.body, '\n')) {
+      if (!line.startsWith('data:')) continue;
+      const data = JSON.parse(line.slice(5)) as unknown;
+      tokens = usageMetadata(data, tokens);
+      const delta = extract(data);
+      if (delta) yield delta;
+    }
+    span?.finish('none', undefined, tokens);
+  } catch (error) {
+    span?.finish(classify(error), undefined, tokens);
+    throw error;
+  } finally {
+    span?.finish('cancelled', undefined, tokens);
+  }
+}
+
+function classify(error: unknown) {
+  return providerError(error, error instanceof GeminiError ? error.status : undefined);
+}
+
+async function observedResponse<T>(
+  operation: 'gemini-generate' | 'gemini-embed',
+  model: string,
+  load: () => Promise<Response>,
+  parse: (data: unknown) => T
+) {
+  const span = beginSpan(operation, 'gemini', model);
+  try {
+    const response = await load();
+    const data = (await response.json()) as unknown;
+    const value = parse(data);
+    span?.finish('none', undefined, usageMetadata(data));
+    return value;
+  } catch (error) {
+    span?.finish(classify(error));
+    throw error;
   }
 }
 
@@ -90,17 +127,23 @@ export async function generateStructured(
   responseJsonSchema: object,
   signal: AbortSignal
 ) {
-  const response = await request(
-    generationModel(),
-    'generateContent',
-    generationBody(system, input, {
-      responseMimeType: 'application/json',
-      responseJsonSchema,
-      maxOutputTokens: 4096,
-    }),
-    signal
+  const model = generationModel();
+  return observedResponse(
+    'gemini-generate',
+    model,
+    () =>
+      request(
+        model,
+        'generateContent',
+        generationBody(system, input, {
+          responseMimeType: 'application/json',
+          responseJsonSchema,
+          maxOutputTokens: 4096,
+        }),
+        signal
+      ),
+    (data) => JSON.parse(extract(data)) as unknown
   );
-  return JSON.parse(extract(await response.json())) as unknown;
 }
 
 export async function embed(
@@ -109,24 +152,31 @@ export async function embed(
   signal: AbortSignal
 ) {
   const model = embeddingModel();
-  const response = await request(
+  return observedResponse(
+    'gemini-embed',
     model,
-    'batchEmbedContents',
-    {
-      requests: texts.map((text) => ({
-        model: `models/${model}`,
-        content: { parts: [{ text }] },
-        taskType,
-        outputDimensionality: 256,
-      })),
-    },
-    signal
+    () =>
+      request(
+        model,
+        'batchEmbedContents',
+        {
+          requests: texts.map((text) => ({
+            model: `models/${model}`,
+            content: { parts: [{ text }] },
+            taskType,
+            outputDimensionality: 256,
+          })),
+        },
+        signal
+      ),
+    (data) => {
+      const { embeddings } = z
+        .object({ embeddings: z.array(z.object({ values: z.array(z.number()).length(256) })) })
+        .parse(data);
+      if (embeddings.length !== texts.length) throw new Error('Embedding count mismatch');
+      return embeddings.map((item) => item.values);
+    }
   );
-  const { embeddings } = z
-    .object({ embeddings: z.array(z.object({ values: z.array(z.number()).length(256) })) })
-    .parse(await response.json());
-  if (embeddings.length !== texts.length) throw new Error('Embedding count mismatch');
-  return embeddings.map((item) => item.values);
 }
 
 export function cosineSimilarity(a: number[], b: number[]) {

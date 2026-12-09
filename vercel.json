@@ -7,6 +7,9 @@
     "api/analytics.ts": {
       "includeFiles": "dist/index.html",
       "maxDuration": 25
+    },
+    "api/health.ts": {
+      "maxDuration": 25
     }
   },
   "redirects": [

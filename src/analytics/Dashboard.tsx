@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import {
   ArrowUpRight,
   BarChart3,
+  Activity,
   CalendarDays,
   Clock3,
   Gauge,
@@ -27,6 +28,8 @@ import {
   istStart,
 } from '../../shared/analytics';
 import type { Preset, Summary } from '../../shared/analytics';
+import { healthTabs } from '../../shared/observability';
+import type { HealthTab } from '../../shared/observability';
 import PortfolioDialog, { DialogCloseButton } from '../components/modals/PortfolioDialog';
 import { defaults, errorMessage, post, preferenceKey, useReport } from './client';
 import type {
@@ -45,6 +48,7 @@ const Traffic = lazy(() => import('./sections/Traffic'));
 const Engagement = lazy(() => import('./sections/Engagement'));
 const Campaigns = lazy(() => import('./sections/Campaigns'));
 const Insights = lazy(() => import('./sections/Insights'));
+const Health = lazy(() => import('./health/Health'));
 
 const navigation = [
   {
@@ -84,6 +88,12 @@ const navigation = [
     description: 'Review evidence-backed observations and choose portfolio experiments.',
   },
   {
+    id: 'system-health',
+    title: 'System Health',
+    icon: Activity,
+    description: 'Observed service health, operational performance, incidents, and alert delivery.',
+  },
+  {
     id: 'settings',
     title: 'Settings',
     icon: Settings2,
@@ -101,10 +111,11 @@ const ranges: [Preset, string][] = [
   ['custom', 'Custom range'],
 ];
 
-function getLocation(): { active: WorkspaceSection; view?: VisitorsView } {
+function getLocation(): { active: WorkspaceSection; view?: VisitorsView; health: HealthTab } {
   const [section, view] = location.hash.slice(1).split('/');
   const active = navigation.find((item) => item.id === section)?.id ?? 'overview';
-  return { active, view: view === 'events' || view === 'sessions' ? view : undefined };
+  const health = healthTabs.find(([tab]) => tab === view)?.[0] ?? 'overview';
+  return { active, view: view === 'events' || view === 'sessions' ? view : undefined, health };
 }
 
 function readPreferences(): Preferences {
@@ -186,11 +197,11 @@ function Navigation({
     <nav className="intelligence-nav" aria-label="Intelligence navigation">
       <div className="intelligence-nav-group">
         <p>Workspace</p>
-        {navigation.slice(0, -1).map(link)}
+        {navigation.slice(0, -2).map(link)}
       </div>
       <div className="intelligence-nav-group intelligence-nav-system">
         <p>System</p>
-        {link(navigation[navigation.length - 1])}
+        {navigation.slice(-2).map(link)}
         <a className="intelligence-nav-item" href="/" aria-label="Back to Portfolio">
           <ArrowUpRight size={18} aria-hidden="true" />
           <span>Back to Portfolio</span>
@@ -514,12 +525,16 @@ export default function Dashboard() {
       <main id="intelligence-main" className="analytics-shell intelligence-main" tabIndex={-1}>
         <header className="intelligence-header">
           <div className="intelligence-header-copy">
-            <p className="intelligence-context">{active === 'settings' ? 'System' : 'Workspace'}</p>
+            <p className="intelligence-context">
+              {active === 'settings' || active === 'system-health' ? 'System' : 'Workspace'}
+            </p>
             <h1>{current.title}</h1>
             <p>{current.description}</p>
           </div>
           <div className="intelligence-header-tools">
-            {active !== 'settings' && <RangeControls range={range} onChange={setRange} />}
+            {active !== 'settings' && active !== 'system-health' && (
+              <RangeControls range={range} onChange={setRange} />
+            )}
             <button
               type="button"
               className="intelligence-header-action"
@@ -552,6 +567,7 @@ export default function Dashboard() {
           {active === 'traffic' && <Traffic {...props} />}
           {active === 'campaigns' && <Campaigns {...props} />}
           {active === 'insights' && <Insights {...props} />}
+          {active === 'system-health' && <Health {...props} tab={route.health} />}
           {active === 'settings' && <Settings props={props} update={update} />}
         </Suspense>
       </main>
