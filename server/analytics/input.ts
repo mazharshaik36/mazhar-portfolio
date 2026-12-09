@@ -11,6 +11,7 @@ import {
   sections,
   trafficSources,
   utmCampaigns,
+  utmContents,
   utmMedia,
   utmSources,
   visitorTypes,
@@ -33,7 +34,9 @@ const event = z
   .refine(
     ({ type, project, seconds }) =>
       (type === 'engagement') === (seconds !== undefined) &&
-      (type === 'project_viewed' || type === 'external_project_clicked') === Boolean(project)
+      (type === 'project_viewed' ||
+        type === 'case_study_opened' ||
+        type === 'external_project_clicked') === Boolean(project)
   );
 
 export const batchSchema = z.strictObject({
@@ -45,13 +48,16 @@ export const batchSchema = z.strictObject({
   utmSource: z.enum(utmSources).optional(),
   utmMedium: z.enum(utmMedia).optional(),
   utmCampaign: z.enum(utmCampaigns).optional(),
+  utmContent: z.enum(utmContents).optional(),
+  campaignId: uid.optional(),
   events: z.array(event).min(1).max(maxBatch),
 });
 
 export type Batch = z.infer<typeof batchSchema>;
 
 export function trafficSource(batch: Batch): Activity['source'] {
-  if (batch.utmSource || batch.utmMedium || batch.utmCampaign) return 'Campaign';
+  if (batch.utmSource || batch.utmMedium || batch.utmCampaign || batch.campaignId)
+    return 'Campaign';
   if (batch.referrer) return referrers[batch.referrer];
   if (batch.referring === 'external') return 'Referral';
   return batch.referring === 'direct' ? 'Direct' : 'Unknown';
@@ -145,6 +151,7 @@ const filterSchema = z.object({
   q: z.string().trim().max(80).optional(),
   cursor: z.string().regex(cursorFormat).optional(),
   session: uid.optional(),
+  heartbeats: z.enum(['include', 'hide']).optional(),
 });
 
 export function parsePagination(params: URLSearchParams, defaultSize: number, maxSize: number) {

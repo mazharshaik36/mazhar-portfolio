@@ -1,6 +1,7 @@
 import { Redis } from '@upstash/redis';
 import { dayMs } from '../../shared/analytics.ts';
 import type { Activity } from '../../shared/analytics.ts';
+import type { Campaign } from '../../shared/intelligence.ts';
 
 export type PendingActivity = Omit<Activity, 'visitorType'>;
 export type IndexedActivity = { cursor: string; event: Activity };
@@ -17,6 +18,17 @@ export interface AnalyticsStore {
   saveSession(key: string, seconds: number): Promise<void>;
   hasSession(key: string): Promise<boolean>;
   removeSession(key: string): Promise<void>;
+  listCampaigns(): Promise<Campaign[]>;
+  campaign(id: string): Promise<Campaign | null>;
+  writeCampaign(
+    id: string,
+    expected: number,
+    record: Campaign | null
+  ): Promise<'ok' | 'conflict' | 'capacity'>;
+  cacheRead(key: string): Promise<string | null>;
+  cacheWrite(key: string, value: string, seconds: number): Promise<void>;
+  claimInsight(key: string, token: string): Promise<'ok' | 'pending' | 'limited'>;
+  releaseInsight(key: string, token: string): Promise<void>;
 }
 
 const dayCapacity = 500;
@@ -80,6 +92,31 @@ if take(KEYS[1], KEYS[2], 30, 6, 900) then return 1 end
 return 0
 `;
 
+const writeCampaign = `
+local previous = redis.call('HGET', KEYS[1], ARGV[1])
+local expected = tonumber(ARGV[2])
+if previous and cjson.decode(previous).revision ~= expected then return 'conflict' end
+if not previous and expected ~= 0 then return 'conflict' end
+if ARGV[3] == '' then redis.call('HDEL', KEYS[1], ARGV[1]); return 'ok' end
+if not previous and redis.call('HLEN', KEYS[1]) >= 200 then return 'capacity' end
+redis.call('HSET', KEYS[1], ARGV[1], ARGV[3])
+return 'ok'
+`;
+
+const claimInsight = `
+if redis.call('EXISTS', KEYS[1]) == 1 then return 'pending' end
+if redis.call('EXISTS', KEYS[3]) == 1 or tonumber(redis.call('GET', KEYS[2]) or '0') >= 12 then return 'limited' end
+if redis.call('INCR', KEYS[2]) == 1 then redis.call('EXPIRE', KEYS[2], 86400) end
+redis.call('SET', KEYS[3], '1', 'EX', 45)
+redis.call('SET', KEYS[1], ARGV[1], 'EX', 30)
+return 'ok'
+`;
+
+const releaseInsight = `
+if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) end
+return 0
+`;
+
 // Count each UTC bucket, then retrieve only the requested ranks within the same Redis operation.
 const numberedRead = `
 local lower, upper = ARGV[1], ARGV[2]
@@ -112,6 +149,10 @@ function timestampKey(time: number) {
 function decode(member: string): IndexedActivity {
   const separator = member.indexOf('\t');
   return { cursor: member.slice(0, separator), event: JSON.parse(member.slice(separator + 1)) };
+}
+
+function decodeCampaign(value: unknown): Campaign {
+  return (typeof value === 'string' ? JSON.parse(value) : value) as Campaign;
 }
 
 export function createStore(
@@ -215,6 +256,39 @@ export function createStore(
     },
     async removeSession(id) {
       await redis.del(key(`admin:${id}`));
+    },
+    async listCampaigns() {
+      const values = await redis.hvals(key('campaigns:v1'));
+      return values.map(decodeCampaign);
+    },
+    async campaign(id) {
+      const value = await redis.hget<unknown>(key('campaigns:v1'), id);
+      return value === null ? null : decodeCampaign(value);
+    },
+    async writeCampaign(id, expected, record) {
+      return redis.eval<unknown[], 'ok' | 'conflict' | 'capacity'>(
+        writeCampaign,
+        [key('campaigns:v1')],
+        [id, expected, record ? JSON.stringify(record) : '']
+      );
+    },
+    async cacheRead(suffix) {
+      const value = await redis.get<unknown>(key(suffix));
+      if (value === null || value === undefined) return null;
+      return typeof value === 'string' ? value : JSON.stringify(value);
+    },
+    async cacheWrite(suffix, value, seconds) {
+      await redis.set(key(suffix), value, { ex: seconds });
+    },
+    claimInsight(suffix, token) {
+      return redis.eval<unknown[], 'ok' | 'pending' | 'limited'>(
+        claimInsight,
+        [key(`insight-lock:${suffix}`), key('insight-quota'), key('insight-refresh')],
+        [token]
+      );
+    },
+    async releaseInsight(suffix, token) {
+      await redis.eval(releaseInsight, [key(`insight-lock:${suffix}`)], [token]);
     },
   };
 }

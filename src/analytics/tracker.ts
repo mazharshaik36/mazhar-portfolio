@@ -8,6 +8,7 @@ import {
   sessionIdleMs,
   trackingAllowed,
   utmCampaigns,
+  utmContents,
   utmMedia,
   utmSources,
 } from '../../shared/analytics';
@@ -21,6 +22,8 @@ type Attribution = {
   utmSource?: (typeof utmSources)[number];
   utmMedium?: (typeof utmMedia)[number];
   utmCampaign?: (typeof utmCampaigns)[number];
+  utmContent?: (typeof utmContents)[number];
+  campaignId?: string;
 };
 type Identity = { id: string; seen: number };
 type Visit = { visitor: string; session: string } & Attribution;
@@ -154,6 +157,7 @@ function known<T extends string>(values: readonly T[], candidate?: string | null
 
 function captureAttribution(landing: Section): Attribution {
   const params = new URLSearchParams(location.search);
+  const candidate = params.get('utm_id')?.toLowerCase();
   let referring: Attribution['referring'] = 'direct';
   let referrer: Attribution['referrer'];
   if (document.referrer) {
@@ -179,6 +183,12 @@ function captureAttribution(landing: Section): Attribution {
     utmSource: known(utmSources, params.get('utm_source')),
     utmMedium: known(utmMedia, params.get('utm_medium')),
     utmCampaign: known(utmCampaigns, params.get('utm_campaign')),
+    utmContent: known(utmContents, params.get('utm_content')),
+    campaignId:
+      candidate &&
+      /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(candidate)
+        ? candidate
+        : undefined,
   };
 }
 
@@ -215,6 +225,8 @@ function remember(now: number) {
         utmSource: visit.utmSource,
         utmMedium: visit.utmMedium,
         utmCampaign: visit.utmCampaign,
+        utmContent: visit.utmContent,
+        campaignId: visit.campaignId,
       },
     })
   );
@@ -271,6 +283,19 @@ function enqueue(
 ) {
   if (!visit) return;
   let batch = pending.at(-1);
+  // Combine only unsent deltas. An ID that may already exist in Redis keeps its original value.
+  const previous = batch?.visit === visit && !batch.retried ? batch.events.at(-1) : undefined;
+  if (
+    type === 'engagement' &&
+    previous?.type === 'engagement' &&
+    previous.section === eventSection
+  ) {
+    const seconds = (previous.seconds ?? 0) + (details.seconds ?? 0);
+    if (seconds <= 75) {
+      previous.seconds = seconds;
+      return;
+    }
+  }
   if (batch?.visit !== visit || batch.events.length >= maxBatch) {
     if (pending.length >= 5) return;
     batch = { visit, events: [] };
@@ -419,6 +444,6 @@ export function updateAnalyticsLocation(nextSection: Section, nextProject?: Proj
   if (visibleSince !== undefined && allowed()) viewLocation();
 }
 
-export function track(type: EventType) {
-  if (visibleSince !== undefined && allowed()) enqueue(type);
+export function track(type: EventType, details?: Pick<CapturedEvent, 'project'>) {
+  if (visibleSince !== undefined && allowed()) enqueue(type, details);
 }

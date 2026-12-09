@@ -35,6 +35,9 @@ import {
 } from './input.ts';
 import { validPasswordHash, verifyPassword } from './password.ts';
 import { activityPage, csv, numberedActivityPage, summarize } from './report.ts';
+import { campaignRecords, campaignsCsv, mutateCampaign } from './campaigns.ts';
+import { cachedReport, normalizedReportKey, paginate, sessionRecords } from './intelligence.ts';
+import { defaultInsightMinimum, generateInsights } from './insights.ts';
 import type { AnalyticsStore } from './store.ts';
 
 type Configuration = {
@@ -43,6 +46,7 @@ type Configuration = {
   enabled: boolean;
   deployed: boolean;
   retentionDays: number;
+  insightMinimum?: number;
 };
 
 type Dependencies = {
@@ -100,7 +104,7 @@ input{background:#080b12;color:#f3f5fa;border:1px solid #566581}
 button{background:#a7baff;color:#0a1230;border:0;font-weight:700;cursor:pointer}
 a{color:#afc2ff;display:inline-block;margin-top:24px}
 :focus-visible{outline:3px solid #a7baff;outline-offset:3px}
-</style></head><body><main><h1><img src="${analyticsFavicon}" alt="" width="40" height="40"> Visitor analytics</h1>
+</style></head><body><main><h1><img src="${analyticsFavicon}" alt="" width="40" height="40"> Portfolio Intelligence</h1>
 ${message ? `<p role="alert">${message}</p>` : ''}
 ${
   unavailable
@@ -157,6 +161,7 @@ async function jsonBody(request: Request, limit: number): Promise<unknown> {
 export function analyticsConfig(env: NodeJS.ProcessEnv): Configuration {
   const raw = env.ANALYTICS_RETENTION_DAYS;
   const retentionDays = raw && /^(?:[1-9]|[1-8][0-9]|90)$/.test(raw) ? Number(raw) : 90;
+  const sample = Number(env.ANALYTICS_INSIGHT_MIN_SESSIONS);
   return {
     passwordHash: env.ANALYTICS_ADMIN_PASSWORD_HASH ?? '',
     secret: env.ANALYTICS_SESSION_SECRET ?? '',
@@ -167,6 +172,8 @@ export function analyticsConfig(env: NodeJS.ProcessEnv): Configuration {
       env.ANALYTICS_ENABLED?.trim().toLowerCase() !== 'false' &&
       Boolean(env.UPSTASH_REDIS_REST_URL && env.UPSTASH_REDIS_REST_TOKEN),
     retentionDays,
+    insightMinimum:
+      Number.isInteger(sample) && sample >= 10 && sample <= 500 ? sample : defaultInsightMinimum,
   };
 }
 
@@ -218,7 +225,15 @@ export function analyticsHandler({
         : 'page'
       : url.searchParams.get('action');
     const secure = config.deployed || url.protocol === 'https:';
-    const allowedMethod = ['login', 'logout', 'track', 'preference', 'probe'].includes(action ?? '')
+    const allowedMethod = [
+      'login',
+      'logout',
+      'track',
+      'preference',
+      'probe',
+      'campaign-write',
+      'insights',
+    ].includes(action ?? '')
       ? 'POST'
       : 'GET';
     if (request.method !== allowedMethod) {
@@ -247,8 +262,20 @@ export function analyticsHandler({
         if (!trackingAllowed(policy, cookieValue(request, consentCookie))) return reply(null, 204);
         const parsed = batchSchema.safeParse(await jsonBody(request, 8192));
         if (!parsed.success) return error('Invalid analytics event.', 400);
-        const { events, visitor, session, landing, referrer, utmSource, utmMedium, utmCampaign } =
-          parsed.data;
+        const {
+          events,
+          visitor,
+          session,
+          landing,
+          referrer,
+          utmSource,
+          utmMedium,
+          utmCampaign,
+          utmContent,
+          campaignId,
+        } = parsed.data;
+        const store = connect(signal);
+        const campaign = campaignId ? await store.campaign(campaignId) : null;
         const attributes = {
           visitor,
           session,
@@ -257,12 +284,14 @@ export function analyticsHandler({
           utmSource,
           utmMedium,
           utmCampaign,
-          source: trafficSource(parsed.data),
+          utmContent,
+          campaignId: campaign?.id,
+          source: trafficSource({ ...parsed.data, campaignId: campaign?.id }),
           timestamp: now,
           ...describeAgent(request.headers.get('user-agent') ?? ''),
           ...geolocation(request, config.deployed),
         };
-        const written = await connect(signal).track(
+        const written = await store.track(
           events.map(({ id, type, section, project, seconds }) => ({
             id,
             type,
@@ -309,9 +338,23 @@ export function analyticsHandler({
       }
 
       if (
-        !['page', 'summary', 'events', 'export', 'logout', 'preference', 'probe'].includes(
-          action ?? ''
-        )
+        ![
+          'page',
+          'summary',
+          'events',
+          'export',
+          'logout',
+          'preference',
+          'probe',
+          'report',
+          'sessions',
+          'engaged',
+          'settings',
+          'campaigns',
+          'campaign-export',
+          'campaign-write',
+          'insights',
+        ].includes(action ?? '')
       ) {
         return error('Not found.', 404);
       }
@@ -329,6 +372,16 @@ export function analyticsHandler({
         const body = (await jsonBody(request, 256)) as { excluded?: unknown } | null;
         if (typeof body?.excluded !== 'boolean') return error('Invalid browser preference.', 400);
         return reply(null, 204, { 'Set-Cookie': ownerPreference(body.excluded, secure) });
+      }
+      const flags = {
+        retentionDays: config.retentionDays,
+        trackingEnabled: config.enabled,
+        excluded: ownerExcluded(request),
+      };
+      if (action === 'settings') return json({ ...flags, updatedAt: now });
+      if (action === 'campaign-write') {
+        const result = await mutateCampaign(store, await jsonBody(request, 4096), now);
+        return 'error' in result ? error(result.error, result.status) : json(result.record);
       }
 
       if (action === 'probe') {
@@ -365,24 +418,97 @@ export function analyticsHandler({
       }
 
       const params = url.searchParams;
+      const reporting = [
+        'report',
+        'sessions',
+        'engaged',
+        'campaigns',
+        'campaign-export',
+        'insights',
+      ].includes(action ?? '');
       const numbered = action === 'events' && !params.has('session') && !params.has('cursor');
-      const pagination = numbered
+      const usesPagination =
+        numbered || ['sessions', 'engaged', 'campaigns'].includes(action ?? '');
+      const pagination = usesPagination
         ? parsePagination(params, defaultActivityPageSize, maxActivityPageSize)
         : undefined;
       if (
-        (numbered && !pagination) ||
+        (usesPagination && !pagination) ||
         (action === 'events' && !numbered && (params.has('page') || params.has('pageSize')))
       ) {
         return error('Invalid pagination parameters.', 400);
       }
       const asOf = params.has('asOf') ? Number(params.get('asOf')) : now;
-      const snapshotLifetime = numbered ? 90 * dayMs : 3_600_000;
+      const snapshotLifetime = usesPagination ? 90 * dayMs : 3_600_000;
       if (!Number.isSafeInteger(asOf) || asOf > now || now - asOf > snapshotLifetime) {
         return error('This result has expired. Refresh the dashboard to continue.', 400);
       }
-      const filters = parseFilters(params, asOf);
+      const filters = parseFilters(
+        params,
+        reporting && !['sessions', 'engaged', 'campaigns'].includes(action ?? '') ? now : asOf
+      );
       if (!filters) return error('Choose a valid date range of up to 90 days.', 400);
-      if (pagination) {
+      if (pagination && (action === 'sessions' || action === 'engaged')) {
+        let rows = await sessionRecords(store, filters, now - config.retentionDays * dayMs);
+        if (action === 'engaged')
+          rows = rows.filter((row) => row.score >= 30).sort((a, b) => b.score - a.score);
+        const result = paginate(rows, pagination.page, pagination.pageSize, asOf);
+        if (result.records.some((row) => row.campaignId)) {
+          const campaigns = new Map(
+            (await store.listCampaigns()).map((campaign) => [campaign.id, campaign.name])
+          );
+          for (const row of result.records)
+            if (row.campaignId) row.campaignName = campaigns.get(row.campaignId);
+        }
+        return json(result);
+      }
+      if (reporting) {
+        const insightInput = action === 'insights' ? await jsonBody(request, 128) : null;
+        if (
+          action === 'insights' &&
+          (typeof insightInput !== 'object' ||
+            insightInput === null ||
+            !('regenerate' in insightInput) ||
+            Object.keys(insightInput).length !== 1 ||
+            typeof insightInput.regenerate !== 'boolean')
+        )
+          return error('Invalid insights request.', 400);
+        const report = await cachedReport(store, filters, now, flags, {
+          fresh: params.get('fresh') === '1' || (action === 'campaigns' && !params.has('asOf')),
+          pinned: action === 'campaigns' && params.has('asOf'),
+        });
+        if (action === 'report') return json(report);
+        if (action === 'insights') {
+          const result = await generateInsights(
+            store,
+            report,
+            normalizedReportKey(filters),
+            config.insightMinimum ?? defaultInsightMinimum,
+            (insightInput as { regenerate: boolean }).regenerate,
+            now,
+            signal
+          );
+          if (result === 'pending')
+            return error('An insight is already being generated for this period.', 409);
+          if (result === 'limited')
+            return error('Insights are rate limited. Try again later.', 429);
+          return json(result);
+        }
+        const campaigns = campaignRecords(
+          (await store.listCampaigns()).filter((campaign) => campaign.createdAt <= asOf),
+          report.campaignMetrics,
+          params
+        );
+        if (!campaigns) return error('Invalid campaign filters.', 400);
+        if (action === 'campaign-export')
+          return reply(campaignsCsv(campaigns), 200, {
+            'Content-Type': 'text/csv; charset=utf-8',
+            'Content-Disposition': 'attachment; filename="portfolio-campaigns.csv"',
+          });
+        if (pagination)
+          return json(paginate(campaigns, pagination.page, pagination.pageSize, asOf));
+      }
+      if (pagination && action === 'events') {
         return json(
           await numberedActivityPage(
             store,
@@ -395,13 +521,7 @@ export function analyticsHandler({
         );
       }
       if (action === 'summary') {
-        return json(
-          await summarize(store, filters, now, {
-            retentionDays: config.retentionDays,
-            trackingEnabled: config.enabled,
-            excluded: ownerExcluded(request),
-          })
-        );
+        return json(await summarize(store, filters, now, flags));
       }
       const result = await activityPage(
         store,

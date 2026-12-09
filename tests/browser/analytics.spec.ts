@@ -3,17 +3,34 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
 async function expectAnalyticsBranding(page: Page) {
-  await expect(page).toHaveTitle('Portfolio Analytics | Mazhar Shaik');
+  await expect(page).toHaveTitle('Portfolio Intelligence | Mazhar Hussain Shaik');
   const favicon = page.locator('head link[rel~="icon"]');
   await expect(favicon).toHaveCount(1);
   await expect(favicon).toHaveAttribute('href', '/analytics-favicon.svg');
   const headingIcon = page
-    .getByRole('heading', { name: 'Visitor analytics', exact: true })
-    .locator('img');
+    .locator('main h1 img, .intelligence-brand img')
+    .filter({ visible: true })
+    .first();
   await expect(headingIcon).toHaveAttribute('src', '/analytics-favicon.svg');
   await expect
     .poll(() => headingIcon.evaluate((icon: HTMLImageElement) => icon.naturalWidth))
     .toBeGreaterThan(0);
+}
+
+async function goToWorkspace(page: Page, section: string) {
+  const trigger = page.getByRole('button', { name: 'Open navigation' });
+  if (await trigger.isVisible()) await trigger.click();
+  await page
+    .getByRole('navigation', { name: 'Intelligence navigation' })
+    .getByRole('link', { name: section, exact: true })
+    .click();
+}
+
+async function signIntoWorkspace(page: Page) {
+  await page.goto('/admin/analytics');
+  await page.getByLabel('Admin password').fill('fixture-password-for-browser-tests');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible();
 }
 
 async function expectPortfolioBranding(page: Page) {
@@ -35,6 +52,7 @@ test('server sign-in guards dashboard and APIs; dashboard supports IST, session 
   request,
 }) => {
   test.setTimeout(60_000);
+  await page.clock.install();
   const denied = await request.get('/api/analytics?action=events&page=1');
   expect(denied.status()).toBe(401);
   expect(denied.headers()['cache-control']).toContain('no-store');
@@ -46,12 +64,19 @@ test('server sign-in guards dashboard and APIs; dashboard supports IST, session 
   await expectAnalyticsBranding(page);
   await page.getByLabel('Admin password').fill('fixture-password-for-browser-tests');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: 'Visitor activity' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible();
   await expectAnalyticsBranding(page);
   await page.reload();
   await expectAnalyticsBranding(page);
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Traffic and engagement' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Traffic overview' })).toBeVisible();
+  await goToWorkspace(page, 'Settings');
+  const settingsPolling = page.getByRole('checkbox', { name: 'Auto-refresh (30s)' });
+  await settingsPolling.check();
+  await goToWorkspace(page, 'Visitors');
+  await expect(page.getByRole('heading', { name: 'Visitor Sessions' })).toBeVisible();
+  await page.getByRole('link', { name: 'Individual Events' }).click();
+  await expect(page.getByRole('heading', { name: 'Individual Events' })).toBeVisible();
   const filterButtons = page.locator('.analytics-filter-buttons button');
   const measureButtons = () =>
     filterButtons.evaluateAll((elements) =>
@@ -122,9 +147,6 @@ test('server sign-in guards dashboard and APIs; dashboard supports IST, session 
   await sizes.selectOption('10');
   await expect(rows).toHaveCount(10);
 
-  await page.clock.install();
-  const polling = page.getByRole('checkbox', { name: 'Auto-refresh (30s)' });
-  await polling.check();
   const firstPageRequest = (url: URL) =>
     url.searchParams.get('action') === 'events' && url.searchParams.get('page') === '1';
   for (let i = 0; i < 3; i++) {
@@ -144,7 +166,6 @@ test('server sign-in guards dashboard and APIs; dashboard supports IST, session 
   await page.clock.fastForward(60_000);
   expect(polled).toBe(0);
   await expect(rows).toHaveCount(10);
-  await polling.uncheck();
   page.off('request', observe);
 
   await first.locator('summary').press('Enter');
@@ -175,6 +196,8 @@ test('server sign-in guards dashboard and APIs; dashboard supports IST, session 
   await page.getByRole('button', { name: 'Reset' }).click();
   await expect(first).toBeVisible();
   await expect(pages).toContainText('Page 1 of 25');
+  await goToWorkspace(page, 'Settings');
+  await settingsPolling.uncheck();
   await page.getByRole('button', { name: 'Exclude this browser' }).click();
   await expect(
     page.getByText('This browser is excluded after sign-out.', { exact: false })
@@ -183,6 +206,8 @@ test('server sign-in guards dashboard and APIs; dashboard supports IST, session 
   await expect(
     page.getByText('Signed-in visits from this browser are excluded.', { exact: false })
   ).toBeVisible();
+  await goToWorkspace(page, 'Visitors');
+  await page.getByRole('link', { name: 'Individual Events' }).click();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export CSV' }).click();
   const file = await download;
@@ -192,7 +217,7 @@ test('server sign-in guards dashboard and APIs; dashboard supports IST, session 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   const result = await new AxeBuilder({ page }).include('.analytics-dashboard').analyze();
   expect(result.violations.map((violation) => violation.id)).toEqual([]);
-  await page.getByRole('link', { name: 'Portfolio', exact: true }).click();
+  await goToWorkspace(page, 'Back to Portfolio');
   await expectPortfolioBranding(page);
   await page.getByRole('tab', { name: 'Projects', exact: true }).click();
   await expectPortfolioBranding(page);
@@ -200,7 +225,9 @@ test('server sign-in guards dashboard and APIs; dashboard supports IST, session 
   await expectPortfolioBranding(page);
   await page.goBack();
   await expectAnalyticsBranding(page);
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  const menu = page.getByRole('button', { name: 'Open navigation' });
+  if (await menu.isVisible()) await menu.click();
+  await page.getByRole('button', { name: 'Sign Out', exact: true }).click();
   await expect(page.getByLabel('Admin password')).toBeVisible();
   await expectAnalyticsBranding(page);
   expect((await page.request.get('/api/analytics?action=summary')).status()).toBe(401);
@@ -215,6 +242,9 @@ test('eligible visits start once in the background and preserve opt-out and GPC'
   const batches: {
     visitor: string;
     session: string;
+    utmSource?: string;
+    utmMedium?: string;
+    campaignId?: string;
     events: { id: string; type: string; section: string }[];
   }[] = [];
   await page.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { value: false }));
@@ -225,7 +255,12 @@ test('eligible visits start once in the background and preserve opt-out and GPC'
     batches.push(route.request().postDataJSON());
     await route.fulfill({ status: 204 });
   });
-  await page.goto('/?utm_source=linkedin&utm_campaign=ignore-person@example.com');
+  const campaignId = '11111111-1111-4111-8111-000000000099';
+  await page.goto(
+    '/?utm_source=linkedin&utm_medium=profile&utm_id=' +
+      campaignId +
+      '&utm_campaign=ignore-person@example.com'
+  );
   await expect(page.getByRole('button', { name: 'Explore with AI' })).toBeVisible();
   const privacyButton = page.getByRole('button', { name: 'Privacy', exact: true });
   await expect(page.getByRole('heading', { name: 'Privacy' })).toHaveCount(0);
@@ -242,11 +277,13 @@ test('eligible visits start once in the background and preserve opt-out and GPC'
     false
   );
   const first = batches[0];
+  expect(first).toMatchObject({ utmSource: 'linkedin', utmMedium: 'profile', campaignId });
   await page.getByRole('tab', { name: 'Projects', exact: true }).click();
   await expect
     .poll(() => batches.flatMap(({ events }) => events.map(({ type, section }) => [type, section])))
     .toContainEqual(['project_viewed', 'projects']);
   const beforeReload = batches.flatMap(({ events }) => events).length;
+  await page.evaluate(() => history.replaceState(history.state, '', '/#projects'));
   await page.reload();
   await expect
     .poll(() => batches.flatMap(({ events }) => events).length)
@@ -254,6 +291,7 @@ test('eligible visits start once in the background and preserve opt-out and GPC'
   const newest = batches.at(-1);
   expect(newest?.visitor).toBe(first.visitor);
   expect(newest?.session).toBe(first.session);
+  expect(newest).toMatchObject({ utmSource: 'linkedin', utmMedium: 'profile', campaignId });
   expect(
     batches.flatMap(({ events }) => events).filter(({ type }) => type === 'session_started')
   ).toHaveLength(1);
@@ -443,4 +481,162 @@ test('automation, disabled collection and owner exclusion stay silent', async ({
   await expect(dialog).toBeVisible();
   await expect(page.getByRole('button', { name: 'Turn off analytics' })).toHaveCount(0);
   expect(requests).toBe(1);
+});
+
+test('workspace navigation preserves the admin session and shared filters on desktop and mobile', async ({
+  page,
+}, testInfo) => {
+  await signIntoWorkspace(page);
+  await expect(page.locator('.intelligence-kpi')).toHaveCount(6);
+  const chart = page.getByRole('region', { name: 'Traffic overview' });
+  await expect(chart).toBeVisible();
+  await chart.getByText('View chart data').click();
+  await expect(chart.getByRole('table')).toBeVisible();
+  await chart.getByText('View chart data').click();
+  const menu = page.getByRole('button', { name: 'Open navigation' });
+  if (await menu.isVisible()) {
+    await menu.press('Enter');
+    const drawer = page.getByRole('dialog', { name: 'Portfolio Intelligence' });
+    await expect(drawer.getByRole('button', { name: 'Close navigation' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeFocused();
+  } else {
+    await page.getByRole('button', { name: 'Collapse sidebar' }).click();
+    await expect(page.getByRole('button', { name: 'Expand sidebar' })).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    );
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Expand sidebar' })).toBeVisible();
+    await page.getByRole('button', { name: 'Expand sidebar' }).click();
+  }
+  await page.getByLabel('Date range (IST)').selectOption('30d');
+  await goToWorkspace(page, 'Visitors');
+  await expect(page).toHaveURL(/#visitors$/);
+  await expect(page.getByLabel('Date range (IST)')).toHaveValue('30d');
+  await expect(page.getByRole('navigation', { name: 'Session pages' })).toContainText(
+    'Showing 1–1 of 1 records'
+  );
+  const details = page.getByRole('button', { name: 'Details', exact: true });
+  await details.click();
+  const modal = page.getByRole('dialog', { name: 'Session details' });
+  await expect(modal.getByRole('button', { name: 'Close session details' })).toBeFocused();
+  await expect(modal.getByText('First retained event', { exact: true })).toBeVisible();
+  await expect(modal.getByText(/Times show server receipt/)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(details).toBeFocused();
+  await goToWorkspace(page, 'Engagement');
+  await expect(page.getByRole('region', { name: 'Sequential engagement funnel' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Feature engagement' })).toBeVisible();
+  await goToWorkspace(page, 'Traffic Sources');
+  await expect(page.getByRole('heading', { name: 'Source comparison' })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Engagement', exact: true })).toBeVisible();
+  await page.goForward();
+  await expect(page.getByRole('heading', { name: 'Traffic Sources', exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Traffic Sources', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Source comparison' })).toBeVisible();
+  await expect(page.getByLabel('Date range (IST)')).toHaveValue('30d');
+  await goToWorkspace(page, 'AI Insights');
+  let generated = 0;
+  page.on('request', (request) => {
+    if (new URL(request.url()).searchParams.get('action') === 'insights') generated++;
+  });
+  await expect(page.getByRole('button', { name: 'Generate Insights' })).toBeVisible();
+  expect(generated).toBe(0);
+  await page.getByRole('button', { name: 'Generate Insights' }).click();
+  await expect(page.getByText('Insufficient data', { exact: true })).toBeVisible();
+  await expect(page.getByText(/At least 20 are required/)).toBeVisible();
+  expect(generated).toBe(1);
+  await goToWorkspace(page, 'Overview');
+  await expect(page.locator('.intelligence-kpi')).toHaveCount(6);
+  const audit = await new AxeBuilder({ page }).include('.analytics-dashboard').analyze();
+  expect(audit.violations.map(({ id, nodes }) => [id, nodes.map(({ target }) => target)])).toEqual(
+    []
+  );
+  await page.screenshot({ path: testInfo.outputPath('intelligence-overview.png'), fullPage: true });
+  await page.evaluate(() => localStorage.setItem('portfolio-theme', 'light'));
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.locator('.intelligence-kpi')).toHaveCount(6);
+  const lightAudit = await new AxeBuilder({ page }).include('.analytics-dashboard').analyze();
+  expect(
+    lightAudit.violations.map(({ id, nodes }) => [id, nodes.map(({ target }) => target)])
+  ).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({
+    path: testInfo.outputPath('intelligence-overview-light.png'),
+    fullPage: true,
+  });
+});
+
+test('campaign editor keeps private text out of public URLs and supports export, archive, restore and deletion', async ({
+  page,
+}, testInfo) => {
+  await signIntoWorkspace(page);
+  await goToWorkspace(page, 'Campaigns');
+  const name = 'Fixture campaign ' + testInfo.project.name;
+  await page.getByRole('button', { name: 'Create campaign' }).click();
+  const modal = page.getByRole('dialog', { name: 'Create campaign' });
+  await expect(modal.getByRole('button', { name: 'Close campaign editor' })).toBeFocused();
+  await modal.getByLabel('Campaign name').fill(name);
+  await modal.getByLabel('Traffic source').selectOption('naukri');
+  await modal.getByLabel('Content label').selectOption('profile');
+  await modal.getByLabel('Destination section').selectOption('projects');
+  await modal.getByLabel('Private description').fill('Private fixture description');
+  const preview = new URL(await modal.getByLabel('Shareable portfolio URL').inputValue());
+  expect(preview.searchParams.get('utm_source')).toBe('naukri');
+  expect(preview.searchParams.get('utm_content')).toBe('profile');
+  expect(preview.searchParams.get('utm_id')).toMatch(/^[a-f0-9-]{36}$/);
+  expect(preview.hash).toBe('#projects');
+  expect(preview.href).not.toContain('Private');
+  const buttons = await modal
+    .locator('.intelligence-dialog-actions .dialog-action')
+    .evaluateAll((elements) =>
+      elements.map((button) => {
+        const { width, height } = button.getBoundingClientRect();
+        return [Math.round(width), Math.round(height)];
+      })
+    );
+  expect(buttons).toEqual([buttons[0], buttons[0], buttons[0]]);
+  const audit = await new AxeBuilder({ page }).include('.intelligence-modal').analyze();
+  expect(audit.violations.map(({ id }) => id)).toEqual([]);
+  await modal.getByRole('button', { name: 'Save campaign' }).click();
+  const campaign = page.locator('.intelligence-campaign').filter({ hasText: name });
+  await expect(campaign).toBeVisible();
+  await campaign.getByRole('button', { name: 'Edit' }).click();
+  const edit = page.getByRole('dialog', { name: 'Edit campaign' });
+  await expect(edit.getByLabel('Private description')).toHaveValue('Private fixture description');
+  await edit.getByLabel('Campaign name').fill(name + ' edited');
+  await edit.getByRole('button', { name: 'Save campaign' }).click();
+  await expect(campaign.getByRole('heading')).toHaveText(name + ' edited');
+  const pending = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export CSV' }).click();
+  const file = await pending;
+  const rows = await readFile((await file.path())!, 'utf8');
+  expect(rows).toContain(name + ' edited');
+  expect(rows).not.toContain('Private fixture description');
+  await campaign.getByRole('button', { name: 'Archive' }).click();
+  await page
+    .getByRole('dialog', { name: 'Archive campaign' })
+    .getByRole('button', { name: 'Archive campaign' })
+    .click();
+  await expect(campaign).toBeHidden();
+  await page.getByRole('combobox', { name: 'Status', exact: true }).selectOption('archived');
+  await expect(campaign).toBeVisible();
+  await campaign.getByRole('button', { name: 'Restore' }).click();
+  await page
+    .getByRole('dialog', { name: 'Restore campaign' })
+    .getByRole('button', { name: 'Restore campaign' })
+    .click();
+  await expect(campaign).toBeHidden();
+  await page.getByRole('combobox', { name: 'Status', exact: true }).selectOption('all');
+  await campaign.getByRole('button', { name: 'Delete' }).click();
+  const confirm = page.getByRole('dialog', { name: 'Delete campaign' });
+  await confirm.getByRole('button', { name: 'Cancel' }).click();
+  await expect(campaign.getByRole('button', { name: 'Delete' })).toBeFocused();
+  await campaign.getByRole('button', { name: 'Delete' }).click();
+  await confirm.getByRole('button', { name: 'Delete campaign' }).click();
+  await expect(campaign).toBeHidden();
 });

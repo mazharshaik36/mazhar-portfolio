@@ -5,7 +5,7 @@ import { preview } from 'vite';
 import { analyticsHandler, dashboardShell } from '../server/analytics/http.ts';
 import { activity, fixtureConfig, id, memoryStore } from './analytics-fixtures.mjs';
 
-const store = memoryStore();
+const store = memoryStore({ loginLimit: 40 });
 const now = Date.now();
 for (let i = 1; i <= 248; i++) {
   await store.track([activity({ id: id(i), timestamp: now - i * 1000 })]);

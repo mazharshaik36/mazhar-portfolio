@@ -9,10 +9,13 @@ export const fixtureConfig = {
   retentionDays: 90,
 };
 
-export function memoryStore() {
+export function memoryStore({ loginLimit = 6 } = {}) {
   const records = new Map();
   const visitors = new Map();
   const sessions = new Set();
+  const campaigns = new Map();
+  const cache = new Map();
+  const locks = new Map();
   let loginAttempts = 0;
   return {
     records,
@@ -42,7 +45,7 @@ export function memoryStore() {
       }
     },
     async allowLogin() {
-      return ++loginAttempts <= 6;
+      return ++loginAttempts <= loginLimit;
     },
     async saveSession(key) {
       sessions.add(key);
@@ -52,6 +55,34 @@ export function memoryStore() {
     },
     async removeSession(key) {
       sessions.delete(key);
+    },
+    async listCampaigns() {
+      return [...campaigns.values()];
+    },
+    async campaign(id) {
+      return campaigns.get(id) ?? null;
+    },
+    async writeCampaign(id, expected, campaign) {
+      if ((campaigns.get(id)?.revision ?? 0) !== expected) return 'conflict';
+      if (!campaigns.has(id) && campaigns.size >= 200) return 'capacity';
+      if (campaign) campaigns.set(id, campaign);
+      else campaigns.delete(id);
+      return 'ok';
+    },
+    async cacheRead(key) {
+      const entry = cache.get(key);
+      return entry && Date.now() < entry.expires ? entry.value : null;
+    },
+    async cacheWrite(key, value, seconds) {
+      cache.set(key, { value, expires: Date.now() + seconds * 1000 });
+    },
+    async claimInsight(key, token) {
+      if (locks.has(key)) return 'pending';
+      locks.set(key, token);
+      return 'ok';
+    },
+    async releaseInsight(key, token) {
+      if (locks.get(key) === token) locks.delete(key);
     },
   };
 }

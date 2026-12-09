@@ -82,9 +82,10 @@ Run `npm run lint`, `npm test`, `npm run build` and `npm run test:e2e` to verify
 
 ## Private visitor analytics
 
-Open `/admin/analytics` on the deployed site and sign in with the analytics admin password.
-The dashboard shows exact server-received times in IST, session journeys, charts and filtered CSV downloads.
-Use **Exclude this browser** to keep this browser excluded after signing out.
+Open `/admin/analytics` and sign in to **Portfolio Intelligence**. Overview shows traffic and
+engagement metrics. Visitors opens on anonymous sessions, with raw events and CSV export available
+in Individual Events. Use Campaigns to save shareable recruitment links and AI Insights to generate
+an on-demand report. Use Settings to exclude the current browser after signing out.
 
 Run `npm run analytics:credentials` in a private terminal to generate a password, password hash and session secret.
 Store the password in a password manager. Set `ANALYTICS_ADMIN_PASSWORD_HASH` and `ANALYTICS_SESSION_SECRET`
@@ -93,5 +94,8 @@ enabled by default in production. Set `ANALYTICS_ENABLED=false` to pause collect
 to 90 days. The footer’s **Privacy** button opens the disclosure and analytics preference controls.
 Existing `/privacy` links redirect to the portfolio and open the same dialog.
 
-See the architecture documentation for local tests, metrics, privacy, limits and rollback.
+See the workspace guide for navigation, metric definitions, campaign attribution, AI thresholds
+and troubleshooting. [Portfolio Intelligence](docs/PORTFOLIO_INTELLIGENCE.md)
+
+See the collection and storage documentation for local tests, privacy, limits and rollback.
 [Analytics architecture](docs/ANALYTICS_ARCHITECTURE.md)

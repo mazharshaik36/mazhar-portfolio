@@ -17,19 +17,29 @@ import type {
 import type { Filters } from './input.ts';
 import type { AnalyticsStore, IndexedActivity, IndexedPage, PageWindow } from './store.ts';
 
-const contact = new Set(['contact_clicked', 'email_clicked', 'linkedin_clicked', 'github_clicked']);
-const interactions = new Set(['ai_interaction', 'role_fit_started', 'semantic_search_started']);
+export const contact = new Set([
+  'contact_clicked',
+  'email_clicked',
+  'linkedin_clicked',
+  'github_clicked',
+]);
+export const interactions = new Set([
+  'ai_interaction',
+  'role_fit_started',
+  'semantic_search_started',
+]);
 const aiEvents = new Set(['ai_opened', ...interactions]);
 const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const countryNames = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' });
 
-function matches(event: Activity, filters: Filters) {
+export function matches(event: Activity, filters: Filters) {
   const country = event.country ?? 'Unknown';
   if (
     (filters.country && country !== filters.country) ||
     (filters.device && event.device !== filters.device) ||
     (filters.source && event.source !== filters.source) ||
     (filters.type && event.type !== filters.type) ||
+    (!filters.type && filters.heartbeats === 'hide' && event.type === 'engagement') ||
     (filters.visitorType && event.visitorType !== filters.visitorType)
   )
     return false;
@@ -53,6 +63,8 @@ function matches(event: Activity, filters: Filters) {
     event.utmSource,
     event.utmMedium,
     event.utmCampaign,
+    event.utmContent,
+    event.campaignId,
     event.project && projectLabels[event.project],
   ];
   const query = filters.q.toLowerCase();
@@ -128,7 +140,8 @@ export async function numberedActivityPage(
     !filters.source &&
     !filters.type &&
     !filters.visitorType &&
-    !filters.q;
+    !filters.q &&
+    filters.heartbeats !== 'hide';
   const result =
     unfiltered && store.numberedPage
       ? await store.numberedPage(window)
@@ -275,7 +288,7 @@ export async function summarize(
   };
 }
 
-function csvCell(value: string | number | undefined) {
+export function csvCell(value: string | number | undefined) {
   const text = String(value ?? 'Unknown');
   const safe = /^[\p{Cc}\p{Cf}\p{Z}]*(?:[=+\-@＝＋－＠]|\t|\r|\n)/u.test(text) ? "'" + text : text;
   return '"' + safe.replaceAll('"', '""') + '"';
@@ -305,6 +318,8 @@ export function csv(events: Activity[], includeHeader: boolean) {
     'UTM source',
     'UTM medium',
     'UTM campaign',
+    'UTM content',
+    'Campaign ID',
   ];
   const rows = events.map((event) => [
     formatIst(event.timestamp),
@@ -329,6 +344,8 @@ export function csv(events: Activity[], includeHeader: boolean) {
     event.utmSource,
     event.utmMedium,
     event.utmCampaign,
+    event.utmContent,
+    event.campaignId,
   ]);
   return [...(includeHeader ? [columns] : []), ...rows]
     .map((row) => row.map(csvCell).join(',') + '\r\n')

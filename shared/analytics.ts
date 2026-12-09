@@ -1,7 +1,7 @@
 export const analyticsPath = '/admin/analytics';
 export const analyticsApi = '/api/analytics';
 export const analyticsFavicon = '/analytics-favicon.svg';
-export const analyticsTitle = 'Portfolio Analytics | Mazhar Shaik';
+export const analyticsTitle = 'Portfolio Intelligence | Mazhar Hussain Shaik';
 export const consentCookie = 'portfolio_analytics_consent';
 export const ownerCookie = 'portfolio_analytics_excluded';
 export type TrackingPolicy = 'default-on' | 'consent-required' | 'disabled' | 'excluded';
@@ -27,6 +27,7 @@ export const eventLabels = {
   linkedin_clicked: 'LinkedIn click',
   github_clicked: 'GitHub click',
   project_viewed: 'Project viewed',
+  case_study_opened: 'Case study opened',
   external_project_clicked: 'External project click',
   ai_opened: 'AI assistant opened',
   ai_interaction: 'AI assistant interaction',
@@ -69,6 +70,15 @@ export const utmSources = [
   'x',
   'facebook',
   'direct',
+  'naukri',
+  'indeed',
+  'foundit',
+  'wellfound',
+  'instahyre',
+  'cutshort',
+  'job-application',
+  'recruitment-agency',
+  'custom',
 ] as const;
 export const utmMedia = [
   'social',
@@ -79,8 +89,19 @@ export const utmMedia = [
   'paid-social',
   'qr',
   'link',
+  'profile',
+  'application',
+  'message',
 ] as const;
 export const utmCampaigns = ['portfolio', 'resume', 'recruiting', 'job-search', 'career'] as const;
+export const utmContents = [
+  'profile',
+  'resume',
+  'application',
+  'message',
+  'signature',
+  'post',
+] as const;
 export const referrers = {
   'google.com': 'Search',
   'bing.com': 'Search',
@@ -125,6 +146,8 @@ export type Activity = CapturedEvent & {
   utmSource?: string;
   utmMedium?: string;
   utmCampaign?: string;
+  utmContent?: string;
+  campaignId?: string;
 };
 
 export const activityPageSizes = [10, 25, 50, 100] as const;

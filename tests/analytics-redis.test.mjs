@@ -69,6 +69,35 @@ test(
     );
     const store = createStore(redis, 'isolated-test');
     const timestamp = Date.now();
+    const campaign = {
+      id: id(404),
+      name: 'Fixture',
+      source: 'linkedin',
+      medium: 'profile',
+      identifier: 'job-search',
+      archived: false,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      revision: 1,
+    };
+    assert.equal(await store.writeCampaign(campaign.id, 0, campaign), 'ok');
+    assert.deepEqual(await store.campaign(campaign.id), campaign);
+    assert.deepEqual(await store.listCampaigns(), [campaign]);
+    const edits = await Promise.all([
+      store.writeCampaign(campaign.id, 1, { ...campaign, revision: 2, name: 'Edited' }),
+      store.writeCampaign(campaign.id, 1, { ...campaign, revision: 2, archived: true }),
+    ]);
+    assert.deepEqual(edits.sort(), ['conflict', 'ok']);
+    assert.equal(await store.writeCampaign(campaign.id, 2, null), 'ok');
+    assert.equal(await store.campaign(campaign.id), null);
+    await store.cacheWrite('insights:v1:fixture', JSON.stringify({ status: 'rules' }), 300);
+    assert.equal(await store.cacheRead('insights:v1:fixture'), '{"status":"rules"}');
+    assert.equal(await store.claimInsight('fixture', 'token-a'), 'ok');
+    assert.equal(await store.claimInsight('fixture', 'token-b'), 'pending');
+    await store.releaseInsight('fixture', 'token-b');
+    assert.equal(await store.claimInsight('fixture', 'token-b'), 'pending');
+    await store.releaseInsight('fixture', 'token-a');
+    assert.equal(await store.claimInsight('elsewhere', 'token-b'), 'limited');
     const visit = (sequence, fields) => activity({ id: id(sequence), timestamp, ...fields });
     assert.ok(await store.track([visit(1), visit(2), visit(2)], 'address-a', 1));
     assert.ok(await store.track([visit(1)], 'address-a', 1));

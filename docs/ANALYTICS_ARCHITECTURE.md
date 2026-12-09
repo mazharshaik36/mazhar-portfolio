@@ -1,5 +1,8 @@
 # Portfolio visitor analytics
 
+The private workspace is Portfolio Intelligence. See the workspace guide for session reporting,
+engagement, campaign metadata, AI Insights and deployment checks. [Portfolio Intelligence](PORTFOLIO_INTELLIGENCE.md)
+
 ## Data flow
 
 On the initial portfolio load, the browser asynchronously requests its collection policy. For an
@@ -17,7 +20,8 @@ timestamp. A padded batch position and random event ID make sort order and pagin
 during timestamp ties. [Vercel request headers](https://vercel.com/docs/headers/request-headers)
 
 Section events follow portfolio navigation, including hash links and browser history. The active project
-updates when opening a project or case study. AI submits include only the event type. The existing
+updates when opening a project or case study. A separate case study open event identifies the case study.
+Historical project views are preserved as recorded. AI submits include only the event type. The existing
 resume control provides a DOCX download click. The browser cannot confirm installation or completion of
 the file download. The current portfolio has no dedicated resume viewer or external project destination.
 The event allowlist reserves those types for corresponding UI features if they are added.
@@ -37,7 +41,8 @@ Analytics uses the existing Upstash REST connection. Production records use
 | `admin:<session-key>`                                        | Expiring server-side session marker identified by a keyed digest.                                                                                                                                           |
 
 A Lua operation applies rate limits, enforces daily capacity, assigns classification, deduplicates event
-IDs and writes both indexes atomically. Each ingestion batch takes one Redis REST call. For date-only
+IDs and writes both indexes atomically. A batch with an opaque managed campaign ID also checks the
+campaign catalog. For date-only
 activity queries, one Lua operation counts UTC bucket ranges and reads at most the requested page.
 Filters that inspect event metadata use a bounded pass over the retained date window with up to five
 buckets in flight at a time to count matches. Only the selected page goes to the browser. The indexed
@@ -80,6 +85,10 @@ the `/api/analytics?action=…` function.
 | `POST logout`     | Revokes the server session and expires the cookie.                                                                                                                                                                     |
 | `POST probe`      | Authenticated, same-origin synthetic page view. It writes and reads an isolated `portfolio-analytics-probe-v1:` namespace whose records expire in 60 seconds. It leaves visitor reports untouched.                     |
 
+The workspace adds authenticated `report`, `sessions`, `engaged`, `settings`, `campaigns`,
+`campaign-export`, `campaign-write`, and `insights` actions to the same function. The endpoint
+contracts are listed in the [workspace guide](PORTFOLIO_INTELLIGENCE.md).
+
 Login uses asynchronous Node scrypt with a random salt and constant-time verification. Redis limits
 login to six attempts per client and 30 globally per 15-minute window. Login creates an eight-hour
 random signed session with a revocable Redis record. The deployed cookie uses the `__Host-` prefix,
@@ -103,7 +112,7 @@ protects against spreadsheet formula injection. [Vercel cache-control documentat
    password manager. Configure the hash and secret using Vercel’s production Secret settings.
 2. Confirm the linked project has the Upstash settings. Set the desired retention.
 3. Deploy `main` and open `/admin/analytics`. Sign in with the generated password. If desired,
-   choose **Exclude this browser** to persist the exclusion after sign-out.
+   choose **Settings → Exclude this browser** to persist the exclusion after sign-out.
 4. Verify that a request without a session receives 401 from the read APIs. An authenticated
    same-origin POST to `?action=probe` verifies the live write and read path without adding real traffic.
 

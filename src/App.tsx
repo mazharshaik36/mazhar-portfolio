@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CapturedEvent, Project } from '../shared/analytics';
-import { updateAnalyticsLocation } from './analytics/tracker';
+import { track, updateAnalyticsLocation } from './analytics/tracker';
 import { experience, projects, tabs, type Tab } from './data/portfolio';
 
 import Topbar from './components/layout/Topbar';
@@ -80,6 +80,7 @@ function App({ openPrivacyOnLoad }: { openPrivacyOnLoad: boolean }) {
     setSelectedProject(projectIndex);
     setActiveCaseStudySection(0);
     setShowCaseStudy(true);
+    track('case_study_opened', { project: projects[projectIndex].id as Project });
   };
 
   const activeProject = projects[selectedProject];
