@@ -15,6 +15,7 @@ async function check(target, path) {
     const response = await fetch(origin + path, {
       redirect: 'error',
       signal: AbortSignal.timeout(8000),
+      headers: { 'Sec-GPC': '1' },
     });
     if (target === 'frontend') {
       ok = response.ok && response.headers.get('content-type')?.includes('text/html') === true;
@@ -61,12 +62,17 @@ async function run() {
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + secret },
       body: JSON.stringify({ checks: part }),
     });
-    if (!response.ok) throw new Error('The monitor could not submit its pending checks.');
-    await response.body?.cancel();
+    if (!response.ok || (await response.json()).accepted !== true)
+      throw new Error('The monitor could not submit its pending checks.');
     records.splice(0, part.length);
     await persist(records);
   }
-  console.log('Submitted actual frontend and public health observations.');
+  if (observed.every(({ ok }) => ok)) {
+    console.log('Submitted successful frontend and public health observations.');
+  } else {
+    console.error('Submitted observations with a failed health check.');
+    process.exitCode = 1;
+  }
 }
 
 try {

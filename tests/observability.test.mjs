@@ -349,6 +349,24 @@ test('Telegram confirmation, retries, cooldown, recovery and configuration are b
   assert.match(alertMessage(status.alerts[1], status.incidents[0]), /Service recovered/);
   assert.ok(queueTest(status, now + 1));
   assert.equal(queueTest(status, now + 1000), false);
+  const reopenedAt = recoveryAt + 60_000;
+  applySignals(status, [{ ...signal, window: reopenedAt }], config, reopenedAt);
+  assert.equal(status.incidents.length, 2);
+  assert.equal(status.alerts.filter(({ kind }) => kind === 'opened').length, 1);
+
+  const failures = state();
+  assert.ok(queueTest(failures, now));
+  const retryStore = { edit: async (_time, update) => update(failures) };
+  let sends = 0;
+  for (const offset of [0, 119_999, 120_000, 719_999, 720_000, 1_440_000]) {
+    await deliverAlerts(retryStore, config, now + offset, async () => {
+      sends++;
+      return new Response(null, { status: 503 });
+    });
+  }
+  assert.equal(sends, 3);
+  assert.equal(failures.alerts[0].status, 'failed');
+  assert.equal(failures.alerts[0].attempts, 3);
 });
 
 test('authenticated health endpoints fail closed and public liveness reveals no configuration', async () => {

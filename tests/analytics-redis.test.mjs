@@ -10,6 +10,8 @@ import { Redis } from '@upstash/redis';
 import { createStore } from '../server/analytics/store.ts';
 import { randomUUID } from 'node:crypto';
 import { createObservabilityStore } from '../server/observability/store.ts';
+import { publicHealth } from '../server/observability/http.ts';
+import { healthReport } from '../server/observability/report.ts';
 import {
   checkInterval,
   hourMs,
@@ -154,6 +156,90 @@ test(
       )
     );
     assert.equal(Object.keys((await health.state(timestamp)).errors).length, 3);
+    await t.test(
+      'monitor reports drive real Redis history, incident evaluation, recovery and stale status',
+      async () => {
+        const monitorConfig = observabilityConfig({
+          OBSERVABILITY_MONITOR_SECRET: randomUUID().replaceAll('-', '').repeat(2),
+        });
+        const operational = createObservabilityStore(redis, monitorConfig, 'isolated-scheduler');
+        const first = Math.floor(timestamp / checkInterval) * checkInterval;
+        let clock = first + 1000;
+        const handler = publicHealth(
+          monitorConfig,
+          () => operational,
+          () => clock
+        );
+        const report = (at, frontendOk, authorized = true) =>
+          handler(
+            new Request('https://fixture.test/api/health?action=report', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                ...(authorized ? { Authorization: 'Bearer ' + monitorConfig.checksSecret } : {}),
+              },
+              body: JSON.stringify({
+                checks: [
+                  { target: 'frontend', at, ok: frontendOk, duration: 40 },
+                  { target: 'public-health', at, ok: true, duration: 50 },
+                ],
+              }),
+            })
+          );
+        assert.equal((await report(first, true, false)).status, 401);
+        for (let index = 0; index < 3; index++) {
+          const at = first + index * checkInterval;
+          clock = at + 1000;
+          assert.deepEqual(await (await report(at, false)).json(), { accepted: true });
+        }
+        assert.equal((await report(clock - 1000, true)).status, 200);
+        const open = await operational.state(clock);
+        assert.equal(open.incidents.length, 1);
+        assert.equal(open.incidents[0].status, 'open');
+        assert.equal(open.incidents[0].service, 'frontend');
+        assert.equal(
+          (await healthReport(operational, monitorConfig, clock, 1, {})).status,
+          'Unavailable'
+        );
+        for (const index of [3, 4]) {
+          const at = first + index * checkInterval;
+          clock = at + 1000;
+          assert.equal((await report(at, true)).status, 200);
+        }
+        assert.equal((await operational.state(clock)).incidents[0].status, 'recovered');
+        assert.equal(
+          (await healthReport(operational, monitorConfig, clock, 1, {})).status,
+          'Operational'
+        );
+        clock += 3 * checkInterval;
+        await operational.record(
+          {
+            ...trace(0),
+            at: clock - 1000,
+            endpoint: 'analytics-admin',
+            dependencies: 0,
+            spans: [],
+          },
+          false,
+          null
+        );
+        const stale = await healthReport(operational, monitorConfig, clock, 1, {});
+        assert.equal(stale.status, 'Unknown');
+        assert.equal(
+          stale.services.find(({ service }) => service === 'analytics-admin').status,
+          'Operational'
+        );
+        assert.equal(
+          stale.services.find(({ service }) => service === 'frontend').status,
+          'Unknown'
+        );
+        const frontend = stale.checks.find(({ service }) => service === 'frontend').totals;
+        assert.equal(frontend.failed, 3);
+        assert.equal(frontend.success, 2);
+        assert.ok(frontend.missing > 0);
+        assert.equal(stale.objectives.checkedAvailability.observed, null);
+      }
+    );
     const campaign = {
       id: id(404),
       name: 'Fixture',

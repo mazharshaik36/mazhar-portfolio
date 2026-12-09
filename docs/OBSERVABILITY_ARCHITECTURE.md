@@ -27,7 +27,7 @@ Error groups identify repeated failures by service, endpoint, operation and norm
 
 ## Incidents and alerts
 
-The external runner triggers incident evaluation. A missing interval cannot open or recover an incident. During a total outage the runner can retain observations locally, while the incident evaluator and alert delivery wait for the portfolio endpoint to become reachable. Rules evaluate the following evidence.
+The external runner triggers incident evaluation. A missing interval cannot open or recover an incident. When configured checks go stale, the affected targets become Unknown after 15 minutes and passive API success alone cannot make the overall status Operational. During a total outage, incident evaluation and Telegram delivery depend on the portfolio report endpoint becoming reachable again. Rules evaluate the following evidence.
 
 | Rule                                    | Evidence                                                                                                                                                                                                                                                                                                                                                                                |
 | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -57,18 +57,68 @@ The deployment view uses Vercel runtime deployment ID, Git commit, branch and en
 
 The usage view counts recorded application requests, observed Redis and Gemini operations, tokens supplied by Gemini, metric buckets, retained trace records and checks. The Redis count excludes the telemetry store's writes and monitor processing. It cannot measure provider billing, the account's storage bytes, global quotas, Vercel build usage or other applications. Use provider dashboards for those values.
 
-## Configure an external runner and Telegram
+## GitHub Actions external monitor
 
-1. Generate a dedicated 32-byte random hex credential in a private terminal with `openssl rand -hex 32`. Set it as `OBSERVABILITY_MONITOR_SECRET` in Vercel Production and in the runner's secret store. Redeploy the portfolio after editing production settings.
-2. On an existing host outside Vercel with Node.js 24 and outbound HTTPS, schedule `node scripts/check-health.mjs` every five minutes. Run one instance at a time and set `OBSERVABILITY_MONITOR_STATE_FILE` to an absolute path in a private writable directory on persistent storage. The default is `./portfolio-monitor-pending.json`. The runner keeps up to 46 hours of pending observations and replays them when Vercel can receive reports again. A prolonged outage or an interrupted runner can leave gaps. Hobby cron allows daily jobs with hourly precision, so this five-minute service uses the external runner. [Vercel cron limits](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing)
-3. The runner only contacts the fixed production `/` and `/api/health` URLs. The latter returns `{"status":"ok"}` for public GET and an empty body for HEAD. It is a liveness check. The runner submits measurements in batches of at most 24 to the bearer-protected `POST /api/health?action=report`.
-4. To enable Telegram, create a bot and authorize its numeric chat with the destination owner. Set `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` and `OBSERVABILITY_ALERTS_ENABLED=true` in Vercel Production. After deployment, check Alerting and queue a test only for the authorized destination. Confirm its result after the next runner tick.
+[Portfolio uptime monitor](https://github.com/mazharshaik36/mazhar-portfolio/actions/workflows/portfolio-health.yml) uses a standard `ubuntu-24.04` GitHub-hosted runner on the public repository. Both the schedule (`2-57/5 * * * *`, UTC) and **Run workflow** use the same job. It runs on `main`, with read-only repository permission, one active run and a two-minute job limit. The job checks repository visibility before allocating a runner and requires the repository variable `OBSERVABILITY_MONITOR_ENABLED=true`. It uses Node.js 24 and skips dependency installation, caches and artifacts.
+
+Generate a dedicated 32-byte random credential as hexadecimal. Pass the same value privately through standard input to `gh secret set OBSERVABILITY_MONITOR_SECRET` and `vercel env add OBSERVABILITY_MONITOR_SECRET --environment production --sensitive`. Keep the value out of command arguments, terminal output and files tracked by Git. When rotating a credential, disable `OBSERVABILITY_MONITOR_ENABLED`, update both secret stores, deploy production with the new value, then re-enable the job and verify a real report with **Run workflow**. The same variable pauses the runner and its Telegram delivery worker.
+
+The runner requests only the fixed production frontend and `/api/health`, then submits observations to bearer-protected `POST /api/health?action=report`. Public liveness returns `{"status":"ok"}` for GET and an empty body for HEAD. Each probe has an eight-second timeout and the report has a 25-second timeout. Either a measured failure or an unaccepted report fails the GitHub job. Successful retries in an already recorded five-minute slot preserve its first recorded result.
+
+Scheduled jobs can be delayed or dropped under load even with the off-hour offset. Schedules can also be disabled after 60 days of public repository inactivity. Check run history and re-enable the workflow in GitHub when needed. Hosted jobs use fresh machines. If the report endpoint is down or the job never starts, its unsubmitted observations cannot survive into the next hosted job. Those slots appear as missing. The app can record target failures while its report endpoint remains reachable. An existing always-on Node.js 24 host is an alternative when durable spooling is required. On that host point `OBSERVABILITY_MONITOR_STATE_FILE` to a private persistent directory and run a single instance every five minutes. The script keeps up to 46 hours of pending measurements on that host. [GitHub schedule behavior](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) · [Vercel cron limits](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing)
+
+### Free-tier consumption
+
+| Resource       | Scheduled monthly estimate                                                                                                                                                                                                                                                                                                                          |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GitHub Actions | 8,640 runs in a 30-day month or 8,928 in a 31-day month. Roughly 8,640–8,928 execution minutes if each run takes one minute, with a two-minute job ceiling. Standard public-repository runners do not draw from the private compute allowance. Keep the repository public or leave the workflow disabled.                                           |
+| Vercel Hobby   | 25,920–26,784 incoming requests, of which 17,280–17,856 invoke the health function. This excludes manual dispatches and other site traffic. Hobby includes 1 million CDN requests and function invocations, with separate CPU, memory and transfer limits.                                                                                          |
+| Upstash Free   | Typically 7–9 Redis client commands per scheduled report without Telegram, or about 60,480–80,352 monthly. An attempted Telegram delivery can add four client commands. The database shares its 500,000-command limit with normal site traffic, and commands above the free limit fail rather than adding charges. Compare actual usage in Upstash. |
+
+The monitor uses no paid runner, repository storage or Gemini generation. [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions) · [Vercel Hobby limits](https://vercel.com/docs/plans/hobby) · [Upstash Free limits](https://upstash.com/pricing/redis)
+
+### Authorize Telegram
+
+1. Create a bot with `/newbot` in [@BotFather](https://t.me/BotFather). Open a private chat with the new bot and send `/start`, or have the intended group owner add the bot and send an addressed command in the group.
+2. Use the numeric ID of that authorized chat. For a new bot, Telegram's `getUpdates` response includes it as `message.chat.id` after the message arrives. Make the request from a private terminal using an in-memory token and output only the chat ID. Keep bot tokens out of browser URLs and shell history. [Telegram getUpdates](https://core.telegram.org/bots/api#getupdates)
+3. Add `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` as sensitive Production variables in the Vercel dashboard. Set `OBSERVABILITY_ALERTS_ENABLED=true` if it is absent, then deploy. In **System Health → Alerting**, queue **Send Test Notification** for the authorized destination and check delivery after a runner tick.
+
+To look up the ID from the new bot's `/start` message, run this in a private terminal. The token prompt hides input and the command prints a numeric ID only when one chat matches.
+
+```sh
+printf 'Bot token: ' >&2
+IFS= read -rs portfolio_bot_token
+printf '\n' >&2
+TELEGRAM_BOT_TOKEN="$portfolio_bot_token" node --input-type=module <<'JS'
+try {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  if (!/^\d{5,20}:[A-Za-z0-9_-]{20,100}$/.test(token ?? '')) throw new Error();
+  const response = await fetch('https://api.telegram.org/bot' + token + '/getUpdates', {
+    redirect: 'error',
+    signal: AbortSignal.timeout(5000),
+  });
+  const updates = await response.json();
+  if (!response.ok || updates.ok !== true) throw new Error();
+  const ids = new Set(updates.result.flatMap(({ message }) =>
+    /^\/start(?:@[A-Za-z0-9_]+)?$/.test(message?.text ?? '') && Number.isSafeInteger(message.chat?.id)
+      ? [message.chat.id] : []
+  ));
+  if (ids.size !== 1) throw new Error();
+  console.log([...ids][0]);
+} catch {
+  console.error('Could not identify one chat. Send /start in the intended chat and retry.');
+  process.exitCode = 1;
+}
+JS
+unset portfolio_bot_token
+```
 
 Passive telemetry starts in production when the existing Upstash variables are set. All server variables stay private. `OBSERVABILITY_ENABLED=false` pauses new passive request telemetry. The worker has a separate monitor credential, so pause it at its scheduler if you need to suspend checks and alert delivery as well.
 
 | Variable                                                                                                                           | Default or requirement                                                            |
 | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | `OBSERVABILITY_MONITOR_SECRET`                                                                                                     | 64 hex characters shared by production and the external runner                    |
+| `OBSERVABILITY_MONITOR_ENABLED`                                                                                                    | GitHub Actions repository variable. Set to `true` to run on public `main`.        |
 | `OBSERVABILITY_MONITOR_STATE_FILE`                                                                                                 | Optional runner-local spool path                                                  |
 | `OBSERVABILITY_TRACE_SAMPLE`                                                                                                       | `0.1`, with a range of 0–1                                                        |
 | `OBSERVABILITY_TRACE_DAYS`, `OBSERVABILITY_METRIC_DAYS`, `OBSERVABILITY_INCIDENT_DAYS`, `OBSERVABILITY_ALERT_DAYS`                 | `7`, `30`, `90`, `30`                                                             |
@@ -85,11 +135,12 @@ Set a narrow reporting period and leave optional refresh off on a shared free-ti
 
 Run `npm run lint`, `npm run typecheck`, `npm run format:check`, `npm run build`, `npm test` and `npm run test:e2e`. Set `ANALYTICS_TEST_REDIS_BIN` and `ANALYTICS_TEST_REDIS_CLI` to local Redis executables for the Unix-socket integration test. The browser suite uses fixture authentication and data. The same unit suite exercises stream completion and cancellation, minimal public liveness, incident recovery, no-data safety and mocked Telegram delivery.
 
-| Symptom                      | Check                                                                                                                                                        |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Stale or Unknown             | Check the selected period and the last observation. For external targets, check runner history, its spool and secret deployment.                             |
-| Protected request fails      | Verify the analytics session and existing Upstash configuration. If liveness succeeds while telemetry fails, check the provider status and quota separately. |
-| Alert stays Pending          | Confirm runner ticks and review delivery history for provider errors or cooldowns. Confirm the destination and its bot permission privately.                 |
-| No deployment comparison yet | Wait for instrumented requests to record the deployment, then for complete hours with samples on both sides.                                                 |
+| Symptom                      | Check                                                                                                                                                                         |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stale or Unknown             | Check the last observation, GitHub Actions run history, repository visibility, the enable variable and the production secret deployment.                                      |
+| GitHub job failed            | A reported check failure may appear in history. A rejected or unreachable report leaves the slot missing on hosted runners. Verify public liveness and the Production secret. |
+| Protected request fails      | Verify the analytics session and existing Upstash configuration. If liveness succeeds while telemetry fails, check the provider status and quota separately.                  |
+| Alert stays Pending          | Confirm runner ticks and review delivery history for provider errors or cooldowns. Confirm the destination and its bot permission privately.                                  |
+| No deployment comparison yet | Wait for instrumented requests to record the deployment, then for complete hours with samples on both sides.                                                                  |
 
 To roll back quickly, pause the external runner and promote the desired previous production deployment through Vercel. For a lasting code rollback, use a reviewed follow-up Git commit. The dedicated operational keys follow their existing retention and caps. Analytics, campaign and AI records use their existing namespaces. Review public liveness and protected-route access after promotion, and resume the runner only on a release that supports its authenticated reporting endpoint.

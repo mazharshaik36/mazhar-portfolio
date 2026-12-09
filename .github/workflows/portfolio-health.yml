@@ -1,0 +1,37 @@
+name: Portfolio uptime monitor
+
+on:
+  schedule:
+    - cron: '2-57/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: portfolio-production-monitor
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: >-
+      github.repository == 'mazharshaik36/mazhar-portfolio' &&
+      github.ref == 'refs/heads/main' &&
+      github.event.repository.visibility == 'public' &&
+      github.event.repository.private == false &&
+      vars.OBSERVABILITY_MONITOR_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Check production and report observations
+        env:
+          OBSERVABILITY_MONITOR_SECRET: ${{ secrets.OBSERVABILITY_MONITOR_SECRET }}
+          OBSERVABILITY_MONITOR_STATE_FILE: ${{ runner.temp }}/portfolio-monitor-pending.json
+        run: node scripts/check-health.mjs

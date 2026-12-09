@@ -331,11 +331,18 @@ export async function healthReport(
   );
   const checked = checkSummary[0].totals;
   const eligible = all.success + all.failures + all.degraded;
+  const missingExternalEvidence =
+    Boolean(config.checksSecret) &&
+    status.some(
+      (item) =>
+        (item.service === 'frontend' || item.service === 'public-health') &&
+        item.status === 'Unknown'
+    );
   const overall = status.some((item) => item.status === 'Unavailable')
     ? 'Unavailable'
     : active.length || status.some((item) => item.status === 'Degraded')
       ? 'Degraded'
-      : status.some((item) => item.status === 'Operational')
+      : !missingExternalEvidence && status.some((item) => item.status === 'Operational')
         ? 'Operational'
         : 'Unknown';
   return {
