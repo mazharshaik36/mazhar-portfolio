@@ -158,13 +158,34 @@ test(
     assert.equal(Object.keys((await health.state(timestamp)).errors).length, 3);
     await t.test(
       'monitor reports drive real Redis history, incident evaluation, recovery and stale status',
-      async () => {
+      async (t) => {
         const monitorConfig = observabilityConfig({
           OBSERVABILITY_MONITOR_SECRET: randomUUID().replaceAll('-', '').repeat(2),
         });
-        const operational = createObservabilityStore(redis, monitorConfig, 'isolated-scheduler');
+        t.mock.method(globalThis, 'fetch', async (input, init) => {
+          const url = new URL(input);
+          assert.equal(url.origin, 'http://redis.fixture');
+          const body = JSON.parse(init.body);
+          return Response.json(
+            url.pathname === '/pipeline'
+              ? await Promise.all(body.map(command))
+              : await command(body)
+          );
+        });
+        const rawRedis = new Redis({
+          url: 'http://redis.fixture',
+          token: 'fixture',
+          automaticDeserialization: false,
+          retry: false,
+          enableAutoPipelining: false,
+        });
+        const operational = createObservabilityStore(rawRedis, monitorConfig, 'isolated-scheduler');
         const first = Math.floor(timestamp / checkInterval) * checkInterval;
         let clock = first + 1000;
+        const sampleAt = first - hourMs;
+        await operational.record({ ...trace(0), at: sampleAt }, false, null);
+        const [bucket] = await operational.buckets(sampleAt, sampleAt + 1000);
+        assert.equal(bucket.cells['r|portfolio-ai|POST|200|success|none'].count, 1);
         const handler = publicHealth(
           monitorConfig,
           () => operational,

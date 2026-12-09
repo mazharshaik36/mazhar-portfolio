@@ -160,6 +160,22 @@ function decoded<T>(value: unknown): T {
   return (typeof value === 'string' ? JSON.parse(value) : value) as T;
 }
 
+type HashReply = Record<string, unknown> | unknown[] | null;
+
+function hashCells<T>(reply: HashReply) {
+  if (!Array.isArray(reply)) {
+    return Object.fromEntries(
+      Object.entries(reply ?? {}).map(([field, value]) => [field, decoded<T>(value)])
+    );
+  }
+  // Upstash leaves HGETALL as alternating fields and values when deserialization is disabled.
+  const entries: [string, T][] = [];
+  for (let index = 0; index + 1 < reply.length; index += 2) {
+    entries.push([String(reply[index]), decoded<T>(reply[index + 1])]);
+  }
+  return Object.fromEntries(entries);
+}
+
 function days(start: number, end: number) {
   const result: number[] = [];
   for (let day = Math.floor(start / dayMs); day <= Math.floor(end / dayMs); day++) result.push(day);
@@ -320,11 +336,9 @@ export function createObservabilityStore(
         const part = hours.slice(i, i + 24);
         const batch = redis.pipeline();
         for (const hour of part) batch.hgetall(key('metric:' + hour));
-        const replies = await batch.exec<(Record<string, unknown> | null)[]>();
+        const replies = await batch.exec<HashReply[]>();
         part.forEach((hour, index) => {
-          const cells = Object.fromEntries(
-            Object.entries(replies[index] ?? {}).map(([key, value]) => [key, decoded<Cell>(value)])
-          );
+          const cells = hashCells<Cell>(replies[index]);
           if (Object.keys(cells).length) result.push({ at: Number(hour) * hourMs, cells });
         });
       }
@@ -332,12 +346,7 @@ export function createObservabilityStore(
     },
     async observations() {
       const values = await redis.hgetall<Record<string, unknown>>(serviceKey);
-      return Object.fromEntries(
-        Object.entries(values ?? {}).map(([key, value]) => [
-          key,
-          decoded<ServiceObservation>(value),
-        ])
-      ) as Partial<Record<Service, ServiceObservation>>;
+      return hashCells<ServiceObservation>(values) as Partial<Record<Service, ServiceObservation>>;
     },
     async check(item: ExternalCheck) {
       const day = Math.floor(item.at / dayMs);
