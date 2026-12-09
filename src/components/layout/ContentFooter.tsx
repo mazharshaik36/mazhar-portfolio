@@ -28,7 +28,7 @@ function ContentFooter({ onOpenPrivacy, privacyTriggerRef }: ContentFooterProps)
           </button>
         </span>
       </span>
-      <span className="footer-name">SHAIK MAZHAR HUSSAIN</span>
+      <span className="footer-name">MAZHAR HUSSAIN SHAIK</span>
     </footer>
   );
 }

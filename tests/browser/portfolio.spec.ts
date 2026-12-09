@@ -73,7 +73,7 @@ test('portfolio navigation, lazy workspace, keyboard focus, themes and responsiv
     page.locator('.topbar').getByRole('button', { name: 'Explore with AI' })
   ).toBeVisible();
   const footerName = page.locator('.content-footer .footer-name');
-  await expect(footerName).toHaveText('SHAIK MAZHAR HUSSAIN');
+  await expect(footerName).toHaveText('MAZHAR HUSSAIN SHAIK');
   await footerName.scrollIntoViewIfNeeded();
   await expect(footerName).toBeInViewport();
   expect(
