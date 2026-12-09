@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CapturedEvent, Project } from '../shared/analytics';
 import { updateAnalyticsLocation } from './analytics/tracker';
 import { experience, projects, tabs, type Tab } from './data/portfolio';
@@ -10,15 +10,15 @@ import ContentFooter from './components/layout/ContentFooter';
 
 import TabContent from './components/sections/TabContent';
 import CaseStudyModal from './components/modals/CaseStudyModal';
+import PrivacyModal from './components/modals/PrivacyModal';
 
 function getTabFromHash(): Tab {
   const hash = window.location.hash.slice(1).toLowerCase();
 
-  return tabs.find((tab) => tab.toLowerCase() === hash)
-    ?? 'Overview';
+  return tabs.find((tab) => tab.toLowerCase() === hash) ?? 'Overview';
 }
 
-function App() {
+function App({ openPrivacyOnLoad }: { openPrivacyOnLoad: boolean }) {
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     return localStorage.getItem('portfolio-theme') === 'light' ? 'light' : 'dark';
   });
@@ -28,24 +28,14 @@ function App() {
   const [selectedJob, setSelectedJob] = useState(0);
   const [showCaseStudy, setShowCaseStudy] = useState(false);
   const [activeCaseStudySection, setActiveCaseStudySection] = useState(0);
+  const [showPrivacy, setShowPrivacy] = useState(openPrivacyOnLoad);
+  const privacyTriggerRef = useRef<HTMLButtonElement>(null);
 
   // Apply and persist theme
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem('portfolio-theme', theme);
   }, [theme]);
-
-  // Prevent background scrolling while the case study modal is open
-  useEffect(() => {
-    if (!showCaseStudy) return;
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [showCaseStudy]);
 
   // Synchronize browser history and direct section links
   useEffect(() => {
@@ -98,7 +88,7 @@ function App() {
   useEffect(() => {
     updateAnalyticsLocation(
       activeTab.toLowerCase() as CapturedEvent['section'],
-      activeTab === 'Projects' || showCaseStudy ? (activeProject.id as Project) : undefined,
+      activeTab === 'Projects' || showCaseStudy ? (activeProject.id as Project) : undefined
     );
   }, [activeTab, activeProject.id, showCaseStudy]);
 
@@ -139,7 +129,16 @@ function App() {
             onSelectSection={setActiveCaseStudySection}
           />
 
-          <ContentFooter />
+          <ContentFooter
+            onOpenPrivacy={() => setShowPrivacy(true)}
+            privacyTriggerRef={privacyTriggerRef}
+          />
+          {showPrivacy && (
+            <PrivacyModal
+              onClose={() => setShowPrivacy(false)}
+              returnFocusRef={privacyTriggerRef}
+            />
+          )}
         </section>
       </section>
     </main>

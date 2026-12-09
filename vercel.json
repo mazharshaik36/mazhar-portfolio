@@ -9,15 +9,19 @@
       "maxDuration": 25
     }
   },
-  "rewrites": [
+  "redirects": [
     {
       "source": "/privacy",
-      "destination": "/privacy.html"
+      "destination": "/?privacy=1",
+      "permanent": true
     },
     {
       "source": "/privacy/",
-      "destination": "/privacy.html"
-    },
+      "destination": "/?privacy=1",
+      "permanent": true
+    }
+  ],
+  "rewrites": [
     {
       "source": "/admin/analytics",
       "destination": "/api/analytics?page=1"

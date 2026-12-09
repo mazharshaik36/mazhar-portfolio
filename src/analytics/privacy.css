@@ -1,37 +1,63 @@
-.privacy-page {
-  width: min(100%, 720px);
-  margin-inline: auto;
-  padding: clamp(24px, 6vw, 64px);
+.case-study-modal.case-study-native.privacy-modal {
+  max-width: 680px;
+  height: fit-content;
+  overflow: hidden;
 }
 
-.privacy-page a {
-  color: var(--accent);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.privacy-modal .case-study-native-inner {
+  height: auto;
+  min-height: 0;
 }
 
-.privacy-page h1 {
-  margin: 1.25em 0 0.5em;
-  font-size: clamp(2rem, 6vw, 3rem);
+.privacy-modal .privacy-header {
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 
-.privacy-page p {
+.privacy-modal .privacy-header h2 {
+  margin: 0;
+}
+
+.case-study-native.privacy-modal .privacy-body {
+  flex: 1 1 auto;
+  overflow: auto;
+}
+
+.privacy-body:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.privacy-body p {
+  margin: 0;
   color: var(--muted);
+  font-size: 14px;
   line-height: 1.7;
 }
 
-#privacy-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+.privacy-body p + p {
+  margin-top: 12px;
 }
 
-#privacy-controls button {
-  min-height: 40px;
-  padding: 8px 14px;
-  color: var(--text);
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  cursor: pointer;
+.privacy-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 8px;
+  max-width: 360px;
+  margin-top: 18px;
+}
+
+.privacy-actions .dialog-action {
+  text-align: center;
+}
+
+.privacy-actions .privacy-primary {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+
+@media (max-width: 360px) {
+  .privacy-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

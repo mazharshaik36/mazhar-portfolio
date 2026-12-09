@@ -1,4 +1,11 @@
-function ContentFooter() {
+import type { RefObject } from 'react';
+
+type ContentFooterProps = {
+  onOpenPrivacy: () => void;
+  privacyTriggerRef: RefObject<HTMLButtonElement | null>;
+};
+
+function ContentFooter({ onOpenPrivacy, privacyTriggerRef }: ContentFooterProps) {
   return (
     <footer className="content-footer">
       <span className="footer-meta">
@@ -10,12 +17,18 @@ function ContentFooter() {
           <span className="footer-dot" aria-hidden="true">
             ·
           </span>
-          <a className="footer-privacy" href="/privacy">
+          <button
+            ref={privacyTriggerRef}
+            className="footer-privacy"
+            type="button"
+            aria-haspopup="dialog"
+            onClick={onOpenPrivacy}
+          >
             Privacy
-          </a>
+          </button>
         </span>
       </span>
-      <span className="footer-name">MAZHAR HUSSAIN SHAIK</span>
+      <span className="footer-name">Mazhar Hussain Shaik</span>
     </footer>
   );
 }

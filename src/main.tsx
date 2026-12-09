@@ -18,9 +18,20 @@ if (window.location.pathname.replace(/\/$/, '') === analyticsPath) {
     )
     .catch(() => root.render(<p role="alert">Analytics could not load. Refresh to try again.</p>));
 } else {
+  const url = new URL(window.location.href);
+  const legacyPrivacyPath = url.pathname.replace(/\/$/, '') === '/privacy';
+  const openPrivacy = legacyPrivacyPath || url.searchParams.get('privacy') === '1';
+
+  if (openPrivacy) {
+    // The Vercel redirect sends the query marker. Vite serves the SPA at the legacy path.
+    if (legacyPrivacyPath) url.pathname = '/';
+    url.searchParams.delete('privacy');
+    window.history.replaceState(window.history.state, '', url);
+  }
+
   root.render(
     <React.StrictMode>
-      <App />
+      <App openPrivacyOnLoad={openPrivacy} />
     </React.StrictMode>
   );
 }

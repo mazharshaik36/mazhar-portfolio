@@ -74,7 +74,7 @@ test('portfolio navigation, lazy workspace, keyboard focus, themes and responsiv
   ).toBeVisible();
   const footerName = page
     .locator('.content-footer')
-    .getByText('MAZHAR HUSSAIN SHAIK', { exact: true });
+    .getByText('Mazhar Hussain Shaik', { exact: true });
   await footerName.scrollIntoViewIfNeeded();
   await expect(footerName).toBeInViewport();
   expect(
@@ -84,8 +84,8 @@ test('portfolio navigation, lazy workspace, keyboard focus, themes and responsiv
     })
   ).toBe(true);
   const footer = page.locator('.content-footer');
-  const privacyLink = footer.getByRole('link', { name: 'Privacy', exact: true });
-  await expect(privacyLink).toHaveAttribute('href', '/privacy');
+  const privacyButton = footer.getByRole('button', { name: 'Privacy', exact: true });
+  await expect(privacyButton).toHaveAttribute('aria-haspopup', 'dialog');
   expect(
     await footer.evaluate((element) => {
       const credit = element.querySelector('.footer-meta > span')!.getBoundingClientRect();
@@ -338,6 +338,102 @@ test('chat displays a partial answer before the stream completes', async ({ page
   await page.evaluate(() => document.dispatchEvent(new Event('finish-test-response')));
   await expect(dialog.getByText('The first part is now complete.')).toBeVisible();
   await expect(dialog.getByRole('status')).toHaveText('Answer ready.');
+});
+
+test('privacy shares the case study frame and preserves the portfolio scroll position', async ({
+  page,
+}, testInfo) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { value: false }));
+  await page.route('**/api/analytics?action=policy', (route) =>
+    route.fulfill({ json: { policy: 'consent-required' } })
+  );
+  await page.goto('/#projects');
+  const privacyTrigger = page.getByRole('button', { name: 'Privacy', exact: true });
+  const privacy = page.getByRole('dialog', { name: 'Privacy' });
+  const close = privacy.getByRole('button', { name: 'Close privacy' });
+  const caseStudyTrigger = page.getByRole('button', { name: 'Explore case study' });
+  const caseStudy = page.getByRole('dialog');
+  const caseStudyClose = caseStudy.getByRole('button', { name: 'Close case study' });
+  const modalStyle = (dialog: typeof privacy) =>
+    dialog.evaluate((element) => {
+      const frame = getComputedStyle(element);
+      const backdrop = getComputedStyle(element, '::backdrop');
+      const inner = getComputedStyle(element.querySelector('.case-study-native-inner')!);
+      const button = element.querySelector('.dialog-close')!.getBoundingClientRect();
+      const header = element.querySelector('header')!.getBoundingClientRect();
+      return {
+        frame: [
+          frame.backgroundColor,
+          frame.border,
+          frame.borderRadius,
+          frame.color,
+          frame.fontFamily,
+        ],
+        backdrop: [backdrop.backgroundColor, backdrop.backdropFilter],
+        animation: [inner.animationName, inner.animationDuration, inner.animationTimingFunction],
+        close: [Math.round(button.width), Math.round(button.height), header.right - button.right],
+      };
+    });
+
+  for (const theme of ['dark', 'light']) {
+    if (theme === 'light') await page.locator('.theme-toggle').click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await caseStudyTrigger.press('Enter');
+    await expect(caseStudyClose).toBeFocused();
+    const expectedStyle = await modalStyle(caseStudy);
+    await page.screenshot({
+      path: testInfo.outputPath(`${theme}-case-study.png`),
+      animations: 'disabled',
+    });
+    await caseStudyClose.click();
+    await expect(caseStudyTrigger).toBeFocused();
+
+    await privacyTrigger.scrollIntoViewIfNeeded();
+    const scrollBefore = await page.evaluate(() => scrollY);
+    await privacyTrigger.press('Enter');
+    await expect(close).toBeFocused();
+    await expect(privacy.getByRole('button', { name: 'Allow analytics' })).toBeVisible();
+    expect(await modalStyle(privacy)).toEqual(expectedStyle);
+    const disclosure = privacy.getByRole('region', { name: 'Privacy disclosure' });
+    expect(
+      await disclosure.evaluate((element) => {
+        const lastRow = element.lastElementChild!.getBoundingClientRect();
+        const bounds = element.getBoundingClientRect();
+        return Math.abs(
+          bounds.bottom - parseFloat(getComputedStyle(element).paddingBottom) - lastRow.bottom
+        );
+      })
+    ).toBeLessThan(1);
+    await expect(page).toHaveURL('/#projects');
+    expect(await page.evaluate(() => scrollY)).toBe(scrollBefore);
+    await page.screenshot({
+      path: testInfo.outputPath(`${theme}-privacy.png`),
+      animations: 'disabled',
+    });
+    await page.mouse.move(1, 1);
+    await page.mouse.wheel(0, -300);
+    expect(await page.evaluate(() => scrollY)).toBe(scrollBefore);
+    await page.mouse.click(1, 1);
+    await expect(privacy).toBeHidden();
+    await expect(privacyTrigger).toBeFocused();
+    expect(await page.evaluate(() => scrollY)).toBe(scrollBefore);
+  }
+
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 180 });
+  await privacyTrigger.scrollIntoViewIfNeeded();
+  const scrollBefore = await page.evaluate(() => scrollY);
+  await privacyTrigger.press('Space');
+  const disclosure = privacy.getByRole('region', { name: 'Privacy disclosure' });
+  await page.keyboard.press('Tab');
+  await expect(disclosure).toBeFocused();
+  await page.keyboard.press('End');
+  await expect.poll(() => disclosure.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  await expect(close).toBeInViewport();
+  await page.keyboard.press('Escape');
+  await expect(privacy).toBeHidden();
+  await expect(privacyTrigger).toBeFocused();
+  expect(await page.evaluate(() => scrollY)).toBe(scrollBefore);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 test('popup close controls share their appearance and respect reduced motion', async ({ page }) => {

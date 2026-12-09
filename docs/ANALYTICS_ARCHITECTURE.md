@@ -128,12 +128,12 @@ additionally checks Upstash itself.
 
 ## Privacy controls
 
-The footer’s **Privacy** link opens `/privacy` for the disclosure, consent and opt-out controls. The
-privacy page uses the existing choice cookie and does not send visit events. The browser uses the
-cookie to preserve opt-ins and opt-outs. Turning analytics off clears
-the browser IDs and stops pending sends where possible. Previously accepted activity expires on
-schedule. Global Privacy Control, signed-in admin sessions, and browser-specific owner exclusion
-override eligibility. The owner preference lasts one year.
+The footer’s **Privacy** button opens the disclosure, consent and opt-out controls over the
+portfolio. Existing `/privacy` links redirect to the portfolio and open the dialog. The browser uses
+the existing choice cookie to preserve opt-ins and opt-outs. Preference changes apply immediately.
+Turning analytics off clears the browser IDs and stops pending sends where possible. Previously
+accepted activity expires on schedule. Global Privacy Control, signed-in admin sessions, and
+browser-specific owner exclusion override eligibility. The owner preference lasts one year.
 
 Automatic collection is limited to trusted Vercel country codes for Australia, New Zealand and the
 United States, plus India until 13 May 2027 at midnight IST. India switches to prior consent at the
