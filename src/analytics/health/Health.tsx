@@ -14,7 +14,7 @@ import type {
 } from '../../../shared/observability';
 import { useReport } from '../client';
 import type { SectionProps } from '../client';
-import { SelectField, StateMessage } from '../ui';
+import { Panel, SelectField, StateMessage } from '../ui';
 import { Alerting, Errors, Incidents, Traces } from './Explorer';
 import {
   DependencyTable,
@@ -36,6 +36,11 @@ const initial = {
 };
 const categories: [string, string][] = Object.entries(errorNames);
 const all: [string, string] = ['', 'All'];
+const metricPeriods = [
+  ['1', 'Last 24 hours'],
+  ['7', 'Last 7 days'],
+  ['30', 'Last 30 days'],
+] as const;
 
 function Metrics({ tab, query, props }: { tab: HealthTab; query: string; props: SectionProps }) {
   const { data, loading, error } = useReport<HealthReport | DeploymentReport | UsageReport>(
@@ -49,13 +54,36 @@ function Metrics({ tab, query, props }: { tab: HealthTab; query: string; props: 
   if (tab === 'resources') return <Resources data={data as UsageReport} />;
   const report = data as HealthReport;
   if (tab === 'overview') return <OverviewMetrics data={report} />;
-  if (tab === 'dependencies') return <DependencyTable rows={report.dependencies} />;
+  if (tab === 'dependencies')
+    return (
+      <>
+        <DependencyTable rows={report.dependencies} />
+        <Panel
+          title="AI fallback usage"
+          subtitle="Observed application fallbacks in the selected period."
+        >
+          <dl className="intelligence-details">
+            {report.endpoints
+              .filter(({ endpoint }) => endpoint === 'portfolio-ai' || endpoint === 'ai-insights')
+              .map(({ endpoint, metrics }) => (
+                <div key={endpoint}>
+                  <dt>{serviceNames[endpoint]}</dt>
+                  <dd>
+                    {metrics.fallback} of {metrics.duration.count} recorded requests
+                  </dd>
+                </div>
+              ))}
+          </dl>
+        </Panel>
+      </>
+    );
   return <PerformanceMetrics data={report} />;
 }
 
 export default function Health(props: SectionProps & { tab: HealthTab }) {
   const { tab } = props;
   const [days, setDays] = useState('1');
+  const [incidentDays, setIncidentDays] = useState('1');
   return (
     <div className="intelligence-stack health-workspace">
       <nav className="intelligence-subnav" aria-label="System Health sections">
@@ -65,7 +93,13 @@ export default function Health(props: SectionProps & { tab: HealthTab }) {
           </a>
         ))}
       </nav>
-      <HealthContent key={tab} tab={tab} days={days} setDays={setDays} props={props} />
+      <HealthContent
+        key={tab}
+        tab={tab}
+        days={tab === 'incidents' ? incidentDays : days}
+        setDays={tab === 'incidents' ? setIncidentDays : setDays}
+        props={props}
+      />
     </div>
   );
 }
@@ -114,11 +148,9 @@ function HealthContent({
           <SelectField
             label="Monitoring period"
             value={days}
-            options={[
-              ['1', 'Last 24 hours'],
-              ['7', 'Last 7 days'],
-              ['30', 'Last 30 days'],
-            ]}
+            options={
+              tab === 'incidents' ? [...metricPeriods, ['90', 'Last 90 days']] : [...metricPeriods]
+            }
             onChange={setDays}
           />
           {scoped && (

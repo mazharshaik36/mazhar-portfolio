@@ -9,12 +9,7 @@ type DetailModalProps = {
   onClose: () => void;
 };
 
-export default function DetailModal({
-  title,
-  subtitle,
-  children,
-  onClose,
-}: DetailModalProps) {
+export default function DetailModal({ title, subtitle, children, onClose }: DetailModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
 

@@ -10,7 +10,12 @@ import { Redis } from '@upstash/redis';
 import { createStore } from '../server/analytics/store.ts';
 import { randomUUID } from 'node:crypto';
 import { createObservabilityStore } from '../server/observability/store.ts';
-import { hourMs, observabilityConfig, tracesPerDay } from '../server/observability/config.ts';
+import {
+  checkInterval,
+  hourMs,
+  observabilityConfig,
+  tracesPerDay,
+} from '../server/observability/config.ts';
 import { dayMs } from '../shared/analytics.ts';
 import { activity, id } from './analytics-fixtures.mjs';
 
@@ -49,7 +54,8 @@ test(
       await rm(dir, { recursive: true, force: true });
     });
     async function command(args) {
-      const { stdout } = await exec(cliBin, ['-s', socket, '--json', ...args.map(String)]);
+      // Upstash REST represents HGETALL as alternating field/value pairs, as in RESP2.
+      const { stdout } = await exec(cliBin, ['-s', socket, '--json', '-2', ...args.map(String)]);
       if (stdout.startsWith('error:')) return { error: stdout.trim() };
       return { result: JSON.parse(stdout) };
     }
@@ -127,6 +133,19 @@ test(
     assert.equal(await health.check(check), true);
     assert.equal(await health.check(check), false);
     assert.deepEqual(await health.checks(storedAt, storedAt + 100), [check]);
+    for (const slot of [1, 2, 4]) {
+      await health.check({ ...check, at: storedAt + slot * checkInterval, ok: false });
+    }
+    assert.equal((await health.observations()).frontend.fails, 1);
+    for (const [key, days] of [
+      ['metric:' + Math.floor(storedAt / hourMs), config.metricDays],
+      ['checks:' + fixtureDay, config.metricDays],
+      ['traces:' + fixtureDay, config.traceDays],
+      ['trace-details:' + fixtureDay, config.traceDays],
+    ]) {
+      const { result: ttl } = await command(['TTL', 'isolated-observability:' + key]);
+      assert.ok(ttl > 0 && ttl <= (days + 1) * 86_400, key + ' TTL ' + ttl);
+    }
     await Promise.all(
       ['first', 'second', 'third'].map((entry) =>
         health.edit(timestamp, (state) => {

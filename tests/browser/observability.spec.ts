@@ -34,7 +34,12 @@ test('System Health uses protected measured data and paginates expandable traces
   await page.screenshot({ path: info.outputPath('system-health.png'), fullPage: true });
 
   await tabs.getByRole('link', { name: 'API Performance' }).click();
-  await expect(page.getByRole('heading', { name: 'Latency and error trends' })).toBeVisible();
+  const trends = page.getByRole('region', { name: 'Latency and error trends' });
+  await expect(trends.getByText('Estimated latency percentiles', { exact: true })).toBeVisible();
+  await expect(trends.getByText('Server error rate', { exact: true })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('api-performance.png'), fullPage: true });
+  await trends.getByText('View hourly or daily values', { exact: true }).click();
+  await expect(trends.getByRole('cell', { name: /^(?:HTTP 5xx )?4%$/ })).toBeVisible();
   const buttons = page.locator('.analytics-filter-buttons button');
   const measured = await buttons.evaluateAll((items) =>
     items.map((item) => {
@@ -66,7 +71,22 @@ test('System Health uses protected measured data and paginates expandable traces
   await expect(detail).toBeFocused();
 
   await tabs.getByRole('link', { name: 'Errors' }).click();
-  await expect(page.getByText('Operation timed out', { exact: true })).toBeVisible();
+  const errors = page.getByRole('region', { name: 'Operational error groups' });
+  const timeout = errors.getByRole('row').filter({
+    has: page.getByRole('rowheader', {
+      name: 'Operation timed out Administrative analytics API · critical',
+      exact: true,
+    }),
+  });
+  await expect(timeout).toBeVisible();
+  await expect(timeout.locator('td[data-label="Occurrences"]')).toHaveText('1');
+  const errorDetails = timeout.getByRole('button', { name: 'Error details' });
+  await errorDetails.click();
+  const errorModal = page.getByRole('dialog', { name: 'Error details' });
+  await expect(errorModal.getByText('Operation timed out', { exact: true })).toBeVisible();
+  await expect(errorModal.getByRole('button', { name: 'Related trace' })).toBeEnabled();
+  await page.keyboard.press('Escape');
+  await expect(errorDetails).toBeFocused();
   await tabs.getByRole('link', { name: 'Incidents' }).click();
   await expect(page.getByText('No incidents recorded in the selected period.')).toBeVisible();
   await tabs.getByRole('link', { name: 'Alerting' }).click();
@@ -81,4 +101,6 @@ test('System Health uses protected measured data and paginates expandable traces
   await expect(page.getByRole('heading', { name: 'Application-observed usage' })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Storage and provider usage' })).toBeVisible();
+  await tabs.getByRole('link', { name: 'Dependencies' }).click();
+  await expect(page.getByRole('region', { name: 'AI fallback usage' })).toBeVisible();
 });

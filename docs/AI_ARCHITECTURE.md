@@ -2,11 +2,11 @@
 
 The Vite portfolio loads the AI workspace when a visitor opens it. The workspace sends requests to the Node.js Vercel function at `/api/ai`. Public portfolio data supplies the evidence for all three modes.
 
-| Mode | Upstream work | Response |
-| --- | --- | --- |
-| Career Assistant | One Gemini streaming generation call with the question, up to three recent exchanges and portfolio evidence | Newline-delimited JSON deltas, followed by validated citation links or an error event |
-| Role Fit Analyzer | One schema-constrained Gemini generation call | A recruiter summary, up to 24 assessed requirements, validated evidence links and separately calculated employment durations |
-| Semantic Search | One query embedding call on a cache hit. A cache miss also embeds the corpus in batches. | Up to five ranked excerpts with portfolio links. Keyword matching is available when embedding calls fail. |
+| Mode              | Upstream work                                                                                               | Response                                                                                                                     |
+| ----------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Career Assistant  | One Gemini streaming generation call with the question, up to three recent exchanges and portfolio evidence | Newline-delimited JSON deltas, followed by validated citation links or an error event                                        |
+| Role Fit Analyzer | One schema-constrained Gemini generation call                                                               | A recruiter summary, up to 24 assessed requirements, validated evidence links and separately calculated employment durations |
+| Semantic Search   | One query embedding call on a cache hit. A cache miss also embeds the corpus in batches.                    | Up to five ranked excerpts with portfolio links. Keyword matching is available when embedding calls fail.                    |
 
 ## Evidence and experience
 

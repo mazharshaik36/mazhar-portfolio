@@ -145,8 +145,12 @@ function Availability({ data }: { data: HealthReport }) {
         <section key={service} className="health-coverage">
           <h3>{serviceNames[service]}</h3>
           <p>
-            <strong>{fraction(totals.availability)}</strong> observed · {totals.success} successful
-            · {totals.failed} failed · {totals.missing} missing
+            <strong>
+              {totals.success + totals.failed >= 12 && totals.missing <= totals.expected * 0.2
+                ? fraction(totals.availability)
+                : 'Insufficient check coverage'}
+            </strong>{' '}
+            · {totals.success} successful · {totals.failed} failed · {totals.missing} missing
           </p>
           <p className="analytics-muted">
             Coverage {ratio(totals.success + totals.failed, totals.expected)} · Last successful
@@ -314,7 +318,7 @@ export function DependencyTable({ rows }: { rows: DependencyStats[] }) {
   return (
     <Panel
       title="Dependency operations"
-      subtitle="Application-observed calls. Gemini models and token totals appear when reported."
+      subtitle="Calls are grouped by endpoint. Gemini models and token totals appear when reported."
     >
       {!rows.length ? (
         <StateMessage empty="No dependency operations observed in this period." />
@@ -371,6 +375,73 @@ export function DependencyTable({ rows }: { rows: DependencyStats[] }) {
   );
 }
 
+function TrendGraphic({
+  label,
+  points,
+  ticks,
+  unit,
+}: {
+  label: string;
+  points: { name: string; values: (number | null)[] }[];
+  ticks: string[];
+  unit: 'ms' | '%' | 'requests';
+}) {
+  const count = points[0]?.values.length ?? 0;
+  if (!points.some((series) => series.values.some((value) => value !== null)))
+    return <StateMessage empty={'Insufficient samples for ' + label.toLowerCase() + '.'} />;
+  const maximum = Math.max(1, ...points.flatMap(({ values }) => values.map((value) => value ?? 0)));
+  const y = (value: number) => 86 - (value / maximum) * 76;
+  const x = (index: number) => 5 + (count > 1 ? (index * 290) / (count - 1) : 145);
+  return (
+    <figure className="health-trend">
+      <figcaption>
+        <strong>{label}</strong>
+        <span>
+          Scale up to {Math.round(maximum)} {unit}
+        </span>
+      </figcaption>
+      <svg viewBox="0 0 300 96" preserveAspectRatio="none" aria-hidden="true">
+        {[10, 29, 48, 67, 86].map((offset) => (
+          <path key={offset} className="health-trend-grid" d={'M 5 ' + offset + ' H 295'} />
+        ))}
+        {points.map(({ name, values }, series) => {
+          let active = false;
+          const path = values
+            .map((value, index) => {
+              const prefix = active ? 'L' : 'M';
+              active = value !== null;
+              return value === null ? '' : prefix + ' ' + x(index) + ' ' + y(value);
+            })
+            .join(' ');
+          return (
+            <g key={name} className={'health-series health-series-' + series}>
+              <path d={path} vectorEffect="non-scaling-stroke" />
+              {values.map((value, index) =>
+                value !== null && (values[index - 1] == null || values[index + 1] == null) ? (
+                  <circle key={index} cx={x(index)} cy={y(value)} r="1.5" />
+                ) : null
+              )}
+            </g>
+          );
+        })}
+      </svg>
+      {!!ticks.length && (
+        <div className="health-trend-ticks">
+          <span>{ticks[0]}</span>
+          <span>{ticks.at(-1)}</span>
+        </div>
+      )}
+      <ul className="intelligence-legend">
+        {points.map(({ name }, index) => (
+          <li className={'health-series health-series-' + index} key={name}>
+            <i /> {name}
+          </li>
+        ))}
+      </ul>
+    </figure>
+  );
+}
+
 export function PerformanceMetrics({ data }: { data: HealthReport }) {
   const { metrics } = data;
   const formatAxis = new Intl.DateTimeFormat('en-IN', {
@@ -379,6 +450,7 @@ export function PerformanceMetrics({ data }: { data: HealthReport }) {
     day: '2-digit',
     ...(data.end - data.start <= 86_400_000 ? { hour: '2-digit', minute: '2-digit' } : {}),
   });
+  const ticks = data.trend.map(({ at }) => formatAxis.format(at));
   return (
     <>
       <Panel
@@ -425,42 +497,81 @@ export function PerformanceMetrics({ data }: { data: HealthReport }) {
         </dl>
       </Panel>
       <div className="intelligence-two-columns">
-        <RankChart
-          title="Request volume over time"
-          caption="Bucket starts in IST"
-          data={data.trend.map(({ at, value }) => [formatAxis.format(at), value.duration.count])}
-        />
+        <Panel title="Request volume over time" subtitle="Bucket starts in IST.">
+          {metrics.duration.count ? (
+            <TrendGraphic
+              label="Requests per bucket"
+              unit="requests"
+              ticks={ticks}
+              points={[
+                { name: 'Requests', values: data.trend.map(({ value }) => value.duration.count) },
+              ]}
+            />
+          ) : (
+            <StateMessage empty="No requests recorded in the selected period." />
+          )}
+        </Panel>
         <RankChart
           title="HTTP status distribution"
           data={data.statuses.map(([status, count]) => [String(status), count])}
           showPercent
         />
       </div>
-      <Panel title="Latency and error trends">
-        <table className="intelligence-table intelligence-responsive-table">
-          <thead>
-            <tr>
-              <th scope="col">Bucket (IST)</th>
-              <th scope="col">Requests</th>
-              <th scope="col">p50</th>
-              <th scope="col">p95</th>
-              <th scope="col">p99</th>
-              <th scope="col">HTTP 5xx</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.trend.map(({ at, value }) => (
-              <tr key={at}>
-                <th scope="row">{stamp(at)}</th>
-                <td data-label="Requests">{value.duration.count}</td>
-                <td data-label="p50">{millis(value.duration.p50)}</td>
-                <td data-label="p95">{millis(value.duration.p95)}</td>
-                <td data-label="p99">{millis(value.duration.p99)}</td>
-                <td data-label="HTTP 5xx">{ratio(value.server, value.duration.count)}</td>
+      <Panel
+        title="Latency and error trends"
+        subtitle="Gaps indicate insufficient samples. Bucket starts are shown in IST."
+      >
+        <div className="intelligence-two-columns">
+          <TrendGraphic
+            label="Estimated latency percentiles"
+            unit="ms"
+            ticks={ticks}
+            points={(['p50', 'p95', 'p99'] as const).map((name) => ({
+              name,
+              values: data.trend.map(({ value }) => value.duration[name]),
+            }))}
+          />
+          <TrendGraphic
+            label="Server error rate"
+            unit="%"
+            ticks={ticks}
+            points={[
+              {
+                name: 'HTTP 5xx',
+                values: data.trend.map(({ value }) =>
+                  value.duration.count ? (100 * value.server) / value.duration.count : null
+                ),
+              },
+            ]}
+          />
+        </div>
+        <details className="intelligence-data-details">
+          <summary>View hourly or daily values</summary>
+          <table className="intelligence-table intelligence-responsive-table">
+            <thead>
+              <tr>
+                <th scope="col">Bucket (IST)</th>
+                <th scope="col">Requests</th>
+                <th scope="col">p50</th>
+                <th scope="col">p95</th>
+                <th scope="col">p99</th>
+                <th scope="col">HTTP 5xx</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {data.trend.map(({ at, value }) => (
+                <tr key={at}>
+                  <th scope="row">{stamp(at)}</th>
+                  <td data-label="Requests">{value.duration.count}</td>
+                  <td data-label="p50">{millis(value.duration.p50)}</td>
+                  <td data-label="p95">{millis(value.duration.p95)}</td>
+                  <td data-label="p99">{millis(value.duration.p99)}</td>
+                  <td data-label="HTTP 5xx">{ratio(value.server, value.duration.count)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
       </Panel>
       <Panel
         title="Endpoint performance"

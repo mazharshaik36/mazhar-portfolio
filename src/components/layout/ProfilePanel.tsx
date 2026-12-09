@@ -46,7 +46,9 @@ function ProfilePanel() {
         >
           <Download size={15} aria-hidden="true" />
           <span>Download Resume</span>
-          <span className="resume-format" aria-hidden="true">DOCX</span>
+          <span className="resume-format" aria-hidden="true">
+            DOCX
+          </span>
           <ArrowUpRight size={14} aria-hidden="true" />
         </a>
       </div>

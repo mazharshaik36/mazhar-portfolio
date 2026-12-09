@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { formatIst } from '../../shared/analytics.ts';
-import { serviceNames } from '../../shared/observability.ts';
+import { endpoints, serviceNames } from '../../shared/observability.ts';
 import type {
   Alert,
   ExternalCheck,
@@ -64,68 +64,82 @@ export function evaluateSignals(
             : 'unknown',
     });
   };
-  const stats = rows.map((data, index) => period(data, windows[index], windows[index] + hourMs));
-  const rates = stats.map(({ success, failures, degraded }) =>
-    success + failures + degraded < config.minRequests
-      ? null
-      : failures / (success + failures + degraded)
-  );
-  signal(
-    'api-error-rate',
-    'analytics-admin',
-    'critical',
-    'Sustained API failure rate',
-    rates,
-    config.apiErrorRate,
-    'Two closed hours with at least ' +
-      config.minRequests +
-      ' eligible requests each. Operational failure threshold ' +
-      percent(config.apiErrorRate) +
-      '.'
-  );
-  const sloBurn = stats.map(({ availability, success, failures, degraded }) =>
-    availability === null || success + failures + degraded < config.minRequests
-      ? null
-      : failures / (success + failures + degraded) >= config.apiErrorRate
-        ? null
-        : 1 - availability
-  );
-  signal(
-    'api-slo',
-    'analytics-admin',
-    'warning',
-    'API success objective warning',
-    sloBurn,
-    1 - config.objective.apiSuccess,
-    'The observed success objective is ' +
-      percent(config.objective.apiSuccess) +
-      ' across eligible requests.'
-  );
-  for (const group of ['non-ai', 'ai'] as const) {
-    const target = group === 'ai' ? config.objective.aiP95 : config.objective.nonAiP95;
-    const values = rows.map((data) => {
-      const result = period(
+  for (const endpoint of endpoints) {
+    const stats = rows.map((data, index) =>
+      period(
         data.filter(([key]) => {
-          const [, endpoint, , , outcome] = key.split('|');
+          const [kind, surface, , , outcome] = key.split('|');
           return (
-            (endpoint === 'portfolio-ai' || endpoint === 'ai-insights') === (group === 'ai') &&
+            kind === 'r' &&
+            surface === endpoint &&
             outcome !== 'expected' &&
             outcome !== 'cancelled'
           );
         }),
-        0,
-        hourMs
-      );
-      return result.duration.count >= config.minRequests ? result.duration.p95 : null;
-    });
+        windows[index],
+        windows[index] + hourMs
+      )
+    );
+    const counts = stats.map(({ duration }) => duration.count);
+    const rates = stats.map(({ failures }, index) =>
+      counts[index] >= config.minRequests ? failures / counts[index] : null
+    );
+    const samples = counts.join(' and ') + ' eligible requests across the two closed hours.';
     signal(
-      group + '-latency',
-      group === 'ai' ? 'portfolio-ai' : 'analytics-admin',
+      'api-error-rate:' + endpoint,
+      endpoint,
+      'critical',
+      'Sustained API failure rate',
+      rates,
+      config.apiErrorRate,
+      samples +
+        ' Failure rates ' +
+        rates.map((value) => (value === null ? 'unknown' : percent(value))).join(' and ') +
+        ', with a threshold of ' +
+        percent(config.apiErrorRate) +
+        '.'
+    );
+    const sloGap = stats.map(({ availability }, index) =>
+      availability === null || rates[index] === null || rates[index] >= config.apiErrorRate
+        ? null
+        : config.objective.apiSuccess - availability
+    );
+    signal(
+      'api-slo:' + endpoint,
+      endpoint,
+      'warning',
+      'API success objective warning',
+      sloGap,
+      Number.EPSILON,
+      samples +
+        ' Observed success ' +
+        stats
+          .map(({ availability }) => (availability === null ? 'unknown' : percent(availability)))
+          .join(' and ') +
+        ', against a target of ' +
+        percent(config.objective.apiSuccess) +
+        '.'
+    );
+    const target =
+      endpoint === 'portfolio-ai' || endpoint === 'ai-insights'
+        ? config.objective.aiP95
+        : config.objective.nonAiP95;
+    const values = stats.map(({ duration }) =>
+      duration.count >= config.minRequests ? duration.p95 : null
+    );
+    signal(
+      'api-latency:' + endpoint,
+      endpoint,
       'warning',
       'Sustained p95 latency',
       values,
       target + 1,
-      'Two closed hours compared against the ' + target + ' ms p95 objective.'
+      samples +
+        ' Estimated p95 ' +
+        values.map((value) => (value === null ? 'unknown' : value + ' ms')).join(' and ') +
+        ', against a target of ' +
+        target +
+        ' ms.'
     );
   }
   const dependencies = rows.map((value) =>
@@ -253,6 +267,19 @@ function queue(
 export function applySignals(state: State, signals: Signal[], config: ObserveConfig, now: number) {
   for (const signal of signals) {
     const related = state.incidents.filter((item) => item.rule === signal.rule);
+    const legacy = state.incidents.find(
+      (item) =>
+        item.service === signal.service &&
+        isOpen(item) &&
+        ((item.rule === 'api-error-rate' && signal.rule.startsWith('api-error-rate:')) ||
+          (item.rule === 'api-slo' && signal.rule.startsWith('api-slo:')) ||
+          ((item.rule === 'non-ai-latency' || item.rule === 'ai-latency') &&
+            signal.rule.startsWith('api-latency:')))
+    );
+    if (legacy) {
+      legacy.rule = signal.rule;
+      related.push(legacy);
+    }
     const current = related.find(isOpen);
     if (
       signal.decision === 'bad' &&

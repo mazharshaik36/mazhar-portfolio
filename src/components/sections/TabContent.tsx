@@ -64,9 +64,7 @@ function TabContent({
   }
 
   const ProjectIcon = activeProject.icon;
-  const projectExperience = experience.find(
-    (job) => job.caseStudyId === activeProject.id
-  );
+  const projectExperience = experience.find((job) => job.caseStudyId === activeProject.id);
   const projectCapability = projectCapabilities[activeProject.id];
 
   const relatedProjectIndex = activeJob.caseStudyId
@@ -89,7 +87,7 @@ function TabContent({
             className="tab-view overview-view"
             initial={reduceMotion ? false : { opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
-            
+
             transition={{ duration: reduceMotion ? 0 : 0.16 }}
           >
             <div className="section-intro">
@@ -185,16 +183,14 @@ function TabContent({
               </div>
 
               <button
-                  className="text-action"
-                  type="button"
-                  onClick={() => {
-                    onTabChange('Experience');
+                className="text-action"
+                type="button"
+                onClick={() => {
+                  onTabChange('Experience');
 
-                    document
-                      .getElementById('portfolio-tab-experience')
-                      ?.focus();
-                  }}
-                >
+                  document.getElementById('portfolio-tab-experience')?.focus();
+                }}
+              >
                 Explore professional experience <ArrowUpRight size={15} />
               </button>
             </div>
@@ -207,7 +203,7 @@ function TabContent({
             className="tab-view expertise-view"
             initial={reduceMotion ? false : { opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
-            
+
             transition={{ duration: reduceMotion ? 0 : 0.16 }}
           >
             <div className="section-intro">
@@ -249,19 +245,19 @@ function TabContent({
 
                     <p className="expertise-description">{group.description}</p>
 
-                      <button
-                        type="button"
-                        className="expertise-preview"
-                        aria-haspopup="dialog"
-                        aria-label={`View all ${group.skills.length} skills in ${group.title}`}
-                        onClick={() => setExpertiseIndex(index)}
-                      >
-                        <span>{group.skills.slice(0, 2).join(' · ')}</span>
-                        <span className="expertise-preview-count">
-                          +{group.skills.length - 2}
-                          <ArrowUpRight size={13} aria-hidden="true" />
-                        </span>
-                      </button>
+                    <button
+                      type="button"
+                      className="expertise-preview"
+                      aria-haspopup="dialog"
+                      aria-label={`View all ${group.skills.length} skills in ${group.title}`}
+                      onClick={() => setExpertiseIndex(index)}
+                    >
+                      <span>{group.skills.slice(0, 2).join(' · ')}</span>
+                      <span className="expertise-preview-count">
+                        +{group.skills.length - 2}
+                        <ArrowUpRight size={13} aria-hidden="true" />
+                      </span>
+                    </button>
 
                     <div className="skill-pills desktop-expanded">
                       {group.skills.map((skill) => (
@@ -281,7 +277,7 @@ function TabContent({
             className="tab-view projects-view"
             initial={reduceMotion ? false : { opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
-            
+
             transition={{ duration: reduceMotion ? 0 : 0.16 }}
           >
             <div className="section-intro">
@@ -398,7 +394,7 @@ function TabContent({
             className="tab-view education-view"
             initial={reduceMotion ? false : { opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
-            
+
             transition={{ duration: reduceMotion ? 0 : 0.16 }}
           >
             <div className="section-intro">
@@ -449,7 +445,9 @@ function TabContent({
                     <Award size={23} />
                   </div>
 
-                  <span className="education-year">{certification.validFrom.slice(-4)} – {certification.validThrough.slice(-4)}</span>
+                  <span className="education-year">
+                    {certification.validFrom.slice(-4)} – {certification.validThrough.slice(-4)}
+                  </span>
                 </div>
 
                 <span className="card-kicker">PROFESSIONAL CERTIFICATION</span>
@@ -462,7 +460,9 @@ function TabContent({
 
                 <div className="education-meta">
                   <span>Certification Period</span>
-                  <span>{certification.validFrom} – {certification.validThrough}</span>
+                  <span>
+                    {certification.validFrom} – {certification.validThrough}
+                  </span>
                 </div>
               </article>
             </div>
@@ -483,7 +483,7 @@ function TabContent({
             className="tab-view experience-view"
             initial={reduceMotion ? false : { opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
-            
+
             transition={{ duration: reduceMotion ? 0 : 0.16 }}
           >
             <div className="section-intro">
@@ -591,11 +591,23 @@ function TabContent({
                   <h4 className="experience-section-label">Key highlights</h4>
                   <ul className="summary-highlights">
                     {(selectedJob === 1
-                      ? [activeJob.contributions[0], activeJob.contributions[2], activeJob.contributions[3]]
+                      ? [
+                          activeJob.contributions[0],
+                          activeJob.contributions[2],
+                          activeJob.contributions[3],
+                        ]
                       : selectedJob === 0
-                        ? [activeJob.contributions[0], activeJob.contributions[2], activeJob.contributions[6]]
+                        ? [
+                            activeJob.contributions[0],
+                            activeJob.contributions[2],
+                            activeJob.contributions[6],
+                          ]
                         : selectedJob === 2
-                          ? [activeJob.contributions[0], activeJob.contributions[1], activeJob.contributions[6]]
+                          ? [
+                              activeJob.contributions[0],
+                              activeJob.contributions[1],
+                              activeJob.contributions[6],
+                            ]
                           : activeJob.contributions.slice(0, 3)
                     ).map((item) => (
                       <li key={item.title}>{item.title}</li>
@@ -607,9 +619,7 @@ function TabContent({
                     {activeJob.tags.slice(0, 4).map((tag) => (
                       <span key={tag}>{tag}</span>
                     ))}
-                    {activeJob.tags.length > 4 && (
-                      <span>+{activeJob.tags.length - 4} more</span>
-                    )}
+                    {activeJob.tags.length > 4 && <span>+{activeJob.tags.length - 4} more</span>}
                   </div>
 
                   <button

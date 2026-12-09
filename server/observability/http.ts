@@ -50,7 +50,7 @@ const querySchema = z.object({
       'errors-export',
     ])
     .default('report'),
-  days: z.enum(['1', '7', '30']).default('1').transform(Number),
+  days: z.enum(['1', '7', '30', '90']).default('1').transform(Number),
   endpoint: z.enum(endpoints).optional(),
   method: z.enum(methods).optional(),
   status: z.enum(['2', '3', '4', '5']).optional(),
@@ -212,7 +212,8 @@ export function adminHealth(config: ObserveConfig, connect: (signal: AbortSignal
       const snapshot = query.asOf ?? now;
       if (snapshot > now || snapshot < now - dayMs)
         return error('Refresh to use a current snapshot.', 400);
-      const { start, end } = reportingWindow(snapshot, days, config.metricDays);
+      const retainedDays = view === 'incidents' ? config.incidentDays : config.metricDays;
+      const { start, end } = reportingWindow(snapshot, days, retainedDays);
       const traceStart = Math.max(start, now - config.traceDays * dayMs);
       switch (view) {
         case 'report':

@@ -21,11 +21,7 @@ function Topbar({ theme, onToggleTheme }: TopbarProps) {
     let focusTimer: number | undefined;
 
     const closeIfOutside = (target: EventTarget | null) => {
-      if (
-        target instanceof Node &&
-        contactRef.current &&
-        !contactRef.current.contains(target)
-      ) {
+      if (target instanceof Node && contactRef.current && !contactRef.current.contains(target)) {
         setShowHeaderContact(false);
       }
     };
@@ -51,7 +47,7 @@ function Topbar({ theme, onToggleTheme }: TopbarProps) {
         event.preventDefault();
         setShowHeaderContact(false);
         contactButtonRef.current?.focus({
-          preventScroll: true
+          preventScroll: true,
         });
       }
     };
@@ -99,35 +95,35 @@ function Topbar({ theme, onToggleTheme }: TopbarProps) {
           className="theme-toggle"
           type="button"
           onClick={onToggleTheme}
-          aria-label={theme === 'dark'
-            ? 'Switch to light theme'
-            : 'Switch to dark theme'}
+          aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
         >
-          {theme === 'dark' ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}
+          {theme === 'dark' ? (
+            <Sun size={17} aria-hidden="true" />
+          ) : (
+            <Moon size={17} aria-hidden="true" />
+          )}
         </button>
 
         <div
-            className="header-contact-wrap"
-            ref={contactRef}
-            onBlur={(event) => {
-              const nextFocusedElement = event.relatedTarget;
+          className="header-contact-wrap"
+          ref={contactRef}
+          onBlur={(event) => {
+            const nextFocusedElement = event.relatedTarget;
 
-              if (
-                nextFocusedElement instanceof Node &&
-                !event.currentTarget.contains(nextFocusedElement)
-              ) {
-                setShowHeaderContact(false);
-              }
-            }}
-          >
+            if (
+              nextFocusedElement instanceof Node &&
+              !event.currentTarget.contains(nextFocusedElement)
+            ) {
+              setShowHeaderContact(false);
+            }
+          }}
+        >
           <button
             className="header-contact"
-              ref={contactButtonRef}
+            ref={contactButtonRef}
             type="button"
             aria-expanded={showHeaderContact}
-            aria-controls={
-                showHeaderContact ? 'header-contact-reveal' : undefined
-              }
+            aria-controls={showHeaderContact ? 'header-contact-reveal' : undefined}
             onClick={() => {
               if (!showHeaderContact) track('contact_clicked');
               setShowHeaderContact((visible) => !visible);
@@ -165,7 +161,11 @@ function Topbar({ theme, onToggleTheme }: TopbarProps) {
                   <ArrowUpRight size={13} aria-hidden="true" />
                 </a>
 
-                <a href="mailto:smazhar536@gmail.com" className="contact-method" data-analytics="email_clicked">
+                <a
+                  href="mailto:smazhar536@gmail.com"
+                  className="contact-method"
+                  data-analytics="email_clicked"
+                >
                   <Mail size={17} aria-hidden="true" />
                   <span className="contact-method-copy">
                     <small>EMAIL</small>

@@ -222,6 +222,86 @@ test('check coverage preserves gaps; stale data cannot indicate health or recove
   assert.equal(expired.incidents.length, 0);
 });
 
+test('stream cancellation propagates to the source and records a single cancelled request', async () => {
+  const writes = [];
+  const pending = [];
+  let reason;
+  const wrapped = instrumentRequest(
+    async () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new Uint8Array([42]));
+          },
+          cancel(cause) {
+            reason = cause;
+          },
+        }),
+        { headers: { 'Content-Type': 'application/x-ndjson' } }
+      ),
+    () => 'portfolio-ai',
+    {
+      sample: 1,
+      deployment: () => null,
+      defer: (work) => pending.push(work),
+      write: async (trace) => writes.push(trace),
+    }
+  );
+  const response = await wrapped(new Request(host + '/api/ai', { method: 'POST' }));
+  const reader = response.body.getReader();
+  assert.deepEqual((await reader.read()).value, new Uint8Array([42]));
+  assert.equal(writes.length, 0);
+  await reader.cancel('browser disconnected');
+  await Promise.all(pending);
+  assert.equal(reason, 'browser disconnected');
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].outcome, 'cancelled');
+  assert.equal(writes[0].error, 'cancelled');
+});
+
+test('sustained API incidents use eligible observations from the affected endpoint and recover with two healthy hours', () => {
+  const closed = Math.floor(now / hourMs) * hourMs;
+  const healthy = {
+    'r|campaigns|GET|200|success|none': cell(28, 150),
+    'r|campaigns|GET|401|expected|unauthorized': cell(100, 1000),
+    'r|analytics-admin|GET|200|success|none': cell(28, 120),
+  };
+  const failing = { ...healthy, 'r|campaigns|GET|503|failure|timeout': cell(2, 200) };
+  const first = { at: closed - 2 * hourMs, cells: failing };
+  const second = { at: closed - hourMs, cells: failing };
+  const incidents = state();
+  applySignals(
+    incidents,
+    evaluateSignals([first, { ...second, at: closed }], [], cfg, now),
+    cfg,
+    now
+  );
+  assert.deepEqual(incidents.incidents, []);
+  applySignals(incidents, evaluateSignals([first, second], [], cfg, now), cfg, now);
+  assert.equal(incidents.incidents.length, 1);
+  const [incident] = incidents.incidents;
+  assert.equal(incident.service, 'campaigns');
+  assert.equal(incident.rule, 'api-error-rate:campaigns');
+  assert.match(incident.evidence, /30 and 30 eligible requests.*6\.7% and 6\.7%/);
+  const recoveredAt = now + 2 * hourMs;
+  applySignals(
+    incidents,
+    evaluateSignals(
+      [
+        { at: closed, cells: healthy },
+        { at: closed + hourMs, cells: healthy },
+      ],
+      [],
+      cfg,
+      recoveredAt
+    ),
+    cfg,
+    recoveredAt
+  );
+  assert.equal(incident.status, 'recovered');
+  assert.equal(incident.recoveredAt, recoveredAt);
+});
+
 test('Telegram confirmation, retries, cooldown, recovery and configuration are based on actual delivery responses', async () => {
   const status = state();
   const store = { edit: async (_now, update) => update(status) };

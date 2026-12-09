@@ -12,6 +12,7 @@ the analytics favicon. The portfolio keeps its own branding and privacy dialog.
 | Traffic Sources | Source comparison, country, browser and device distribution, hourly and weekday charts        |
 | Campaigns       | Private link catalog, performance, CSV, editing, archive, restore and deletion                |
 | AI Insights     | On-demand factual report, optional Gemini prioritization and suggested experiments            |
+| System Health   | Observed API and dependency metrics, traces, errors, incidents, deployments, usage and alerts |
 | Settings        | Collection status, browser exclusion, refresh, pagination, navigation and privacy preferences |
 
 The dashboard lazily loads sections from the authenticated shell. Links use browser-native hashes,
@@ -21,6 +22,14 @@ preferences live in local storage. Auto-refresh runs every 30 seconds when enabl
 sections and pauses for hidden pages, active requests, and numbered pages past the first.
 AI generation runs only when requested. CSV and browser exclusion use the existing authenticated
 handlers. Campaign and session dialogs reuse the portfolio dialog shell.
+
+## System Health
+
+Use **System → System Health** or `#system-health` to open the operational workspace. API
+success comes from actual application traffic. External availability requires scheduled checks
+and shows gaps explicitly. Observability shares the existing admin login and Upstash service with
+dedicated operational keys. Telegram and external scheduling are optional owner configuration.
+[Observability architecture and setup](OBSERVABILITY_ARCHITECTURE.md)
 
 ## Activity and reporting definitions
 

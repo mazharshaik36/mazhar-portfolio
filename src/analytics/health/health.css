@@ -136,6 +136,54 @@
 .health-alert-form button {
   min-width: 170px;
 }
+.health-trend {
+  margin: 0 0 12px;
+  min-width: 0;
+}
+.health-trend figcaption,
+.health-trend-ticks {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.73rem;
+}
+.health-trend figcaption span,
+.health-trend-ticks {
+  color: var(--muted);
+}
+.health-trend svg {
+  width: 100%;
+  height: 110px;
+}
+.health-trend-grid {
+  stroke: var(--intel-border);
+}
+.health-series {
+  --health-series-color: var(--accent);
+}
+.health-series-1 {
+  --health-series-color: var(--intel-chart-views);
+}
+.health-series-2 {
+  --health-series-color: var(--health-amber);
+}
+.health-series path {
+  fill: none;
+  stroke: var(--health-series-color);
+  stroke-width: 1.5;
+}
+.health-series-1 path {
+  stroke-dasharray: 4 2;
+}
+.health-series-2 path {
+  stroke-dasharray: 2 2;
+}
+.health-series circle {
+  fill: var(--health-series-color);
+}
+.health-trend .intelligence-legend i {
+  background: var(--health-series-color);
+}
 @media (max-width: 1200px) {
   .health-kpis {
     grid-template-columns: repeat(3, minmax(0, 1fr));

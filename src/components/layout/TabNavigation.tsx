@@ -7,10 +7,7 @@ type TabNavigationProps = {
   onTabChange: (tab: Tab) => void;
 };
 
-function TabNavigation({
-  activeTab,
-  onTabChange,
-}: TabNavigationProps) {
+function TabNavigation({ activeTab, onTabChange }: TabNavigationProps) {
   const reduceMotion = useReducedMotion();
   const listRef = useRef<HTMLDivElement>(null);
   const buttonRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -31,10 +28,7 @@ function TabNavigation({
     }
   }, [activeTab]);
 
-  const handleKeyDown = (
-    event: KeyboardEvent<HTMLButtonElement>,
-    index: number
-  ) => {
+  const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     let nextIndex: number;
 
     switch (event.key) {
@@ -62,7 +56,7 @@ function TabNavigation({
 
     onTabChange(tabs[nextIndex]);
     buttonRefs.current[nextIndex]?.focus({
-      preventScroll: true
+      preventScroll: true,
     });
   };
 

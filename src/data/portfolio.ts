@@ -333,7 +333,14 @@ export const projects = [
     category: 'Enterprise · Mobile Backend',
     description:
       'Enterprise backend engineering for Windows and iOS applications, integrating secure REST APIs, Oracle enterprise platforms, NGINX and API performance validation.',
-    stack: ['Node.js', 'Express.js', 'Oracle Mobile Hub', 'Oracle Integration Cloud', 'NGINX', 'JMeter'],
+    stack: [
+      'Node.js',
+      'Express.js',
+      'Oracle Mobile Hub',
+      'Oracle Integration Cloud',
+      'NGINX',
+      'JMeter',
+    ],
     icon: Workflow,
     color: 'blue',
   },
@@ -342,7 +349,6 @@ export const projects = [
 /* ========================================
    PROFESSIONAL CASE STUDIES
 ======================================== */
-
 
 /* ========================================
    PROJECT ENGINEERING CAPABILITY MAPS
@@ -750,13 +756,15 @@ export const education = {
   completedYear: 2012,
 };
 
-export const certifications = [{
-  name: 'MuleSoft Certified Developer',
-  level: 'Level 1 · MCD',
-  issuer: 'MuleSoft',
-  validFrom: 'April 2021',
-  validThrough: 'April 2023',
-}];
+export const certifications = [
+  {
+    name: 'MuleSoft Certified Developer',
+    level: 'Level 1 · MCD',
+    issuer: 'MuleSoft',
+    validFrom: 'April 2021',
+    validThrough: 'April 2023',
+  },
+];
 
 export const tabs = ['Overview', 'Experience', 'Expertise', 'Projects', 'Education'] as const;
 

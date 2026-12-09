@@ -300,11 +300,18 @@ export async function healthReport(
     const configured = monitored
       ? Boolean(config.checksSecret)
       : config.configured[service] !== false;
+    const incidentId = active.find((entry) => entry.service === service)?.id;
+    const observedState = serviceStatus(
+      observation,
+      now,
+      configured,
+      monitored ? 3 * checkInterval : hourMs
+    );
     return {
       service,
-      status: serviceStatus(observation, now, configured, monitored ? 3 * checkInterval : hourMs),
+      status: incidentId && observedState === 'Operational' ? 'Degraded' : observedState,
       observation: observation ?? null,
-      incidentId: active.find((entry) => entry.service === service)?.id,
+      incidentId,
     };
   });
   const all = period(rows, start, now);
@@ -362,7 +369,7 @@ export async function healthReport(
         checked.availability,
         checked.success + checked.failed,
         'checks',
-        checked.expected >= 12 && checked.missing / checked.expected <= 0.2,
+        checked.success + checked.failed >= 12 && checked.missing <= checked.expected * 0.2,
         checked.failed
       ),
       apiSuccess: objective(
@@ -416,7 +423,7 @@ export function errorGroups(rows: Rows, state: State) {
       first: Math.min(before?.first ?? cell.first, cell.first),
       last: Math.max(before?.last ?? cell.last, cell.last),
       count: (before?.count ?? 0) + cell.count,
-      severity: outcome === 'failure' ? 'critical' : 'warning',
+      severity: outcome === 'failure' || before?.severity === 'critical' ? 'critical' : 'warning',
       state:
         disposition && disposition.at >= Math.max(before?.last ?? 0, cell.last)
           ? disposition.state

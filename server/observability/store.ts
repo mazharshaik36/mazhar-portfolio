@@ -43,7 +43,7 @@ export type State = {
 };
 
 const updateService = `
-local function updateService(key, service, at, duration, outcome, category)
+local function updateService(key, service, at, duration, outcome, category, interval)
   if outcome == 'expected' or outcome == 'cancelled' then return end
   local saved = redis.call('HGET', key, service)
   local health = saved and cjson.decode(saved) or {at=0, fails=0, successAt=cjson.null, failureAt=cjson.null}
@@ -51,6 +51,7 @@ local function updateService(key, service, at, duration, outcome, category)
     if outcome == 'success' and (health.successAt == cjson.null or at > health.successAt) then health.successAt = at end
     if outcome ~= 'success' and (health.failureAt == cjson.null or at > health.failureAt) then health.failureAt = at end
   else
+    if interval and math.floor(at / interval) - math.floor(health.at / interval) > 1 then health.fails = 0 end
     health.at = at; health.latency = duration; health.error = category; health.outcome = outcome
     if outcome == 'success' then health.fails = 0; health.successAt = at
     else health.fails = health.fails + 1; health.failureAt = at end
@@ -138,7 +139,7 @@ if inserted == 1 then
   redis.call('EXPIREAT', KEYS[1], ARGV[3])
   local item = cjson.decode(ARGV[2])
   updateService(KEYS[2], item.target, item.at, item.duration,
-    item.ok and 'success' or 'failure', item.ok and 'none' or 'upstream')
+    item.ok and 'success' or 'failure', item.ok and 'none' or 'upstream', tonumber(ARGV[5]))
   redis.call('EXPIRE', KEYS[2], ARGV[4])
 end
 return inserted
@@ -349,6 +350,7 @@ export function createObservabilityStore(
             JSON.stringify(item),
             (day + 1 + config.metricDays) * 86_400,
             metricSeconds,
+            checkInterval,
           ]
         )) === 1
       );

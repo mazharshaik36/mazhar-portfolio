@@ -99,3 +99,11 @@ and troubleshooting. [Portfolio Intelligence](docs/PORTFOLIO_INTELLIGENCE.md)
 
 See the collection and storage documentation for local tests, privacy, limits and rollback.
 [Analytics architecture](docs/ANALYTICS_ARCHITECTURE.md)
+
+## System Health
+
+In Portfolio Intelligence, open **System Health** under **System** to inspect observed API and
+dependency performance, request traces, errors, incidents, deployment history and resource usage.
+The public `/api/health` route provides a minimal liveness check. Independent availability checks
+and Telegram alerts require the optional runner configuration.
+[Observability architecture](docs/OBSERVABILITY_ARCHITECTURE.md)
