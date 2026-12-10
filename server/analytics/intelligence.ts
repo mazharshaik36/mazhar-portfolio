@@ -3,6 +3,7 @@ import { dayMs, istDate, istHour, istStart, projectLabels } from '../../shared/a
 import type { Activity, Point, Summary } from '../../shared/analytics.ts';
 import { engagementWeights, funnelStages, primaryMetrics } from '../../shared/intelligence.ts';
 import type {
+  Campaign,
   EngagementCategory,
   IntelligenceReport,
   Metrics,
@@ -157,7 +158,7 @@ export function groupSessions(rows: readonly IndexedActivity[], filters: Filters
 
 async function collect(store: AnalyticsStore, start: number, end: number) {
   const rows: IndexedActivity[] = [];
-  for await (const row of store.read({ start, end })) rows.push(row);
+  for await (const row of store.read({ start, end, fullScan: true })) rows.push(row);
   return rows;
 }
 
@@ -324,13 +325,17 @@ export async function intelligenceReport(
   store: AnalyticsStore,
   filters: Filters,
   now: number,
-  flags: Pick<Summary, 'retentionDays' | 'trackingEnabled' | 'excluded'>
+  flags: Pick<Summary, 'retentionDays' | 'trackingEnabled' | 'excluded'>,
+  campaignCatalog?: Promise<Campaign[]>
 ): Promise<IntelligenceReport> {
   const cutoff = now - flags.retentionDays * dayMs;
   const duration = filters.end - filters.start;
   const start = Math.max(filters.start, cutoff);
   const previousStart = filters.start - duration;
-  const rows = await collect(store, cutoff, filters.asOf + 1);
+  const [rows, campaigns] = await Promise.all([
+    collect(store, cutoff, filters.asOf + 1),
+    campaignCatalog ?? store.listCampaigns(),
+  ]);
   const local: AnalyticsStore = {
     ...store,
     async *read(window) {
@@ -370,7 +375,7 @@ export async function intelligenceReport(
     .map(({ entry }) => entry)
     .sort(recentOrder)
     .slice(0, 5);
-  const ids = new Set((await store.listCampaigns()).map(({ id }) => id));
+  const ids = new Set(campaigns.map(({ id }) => id));
   const locations = ranked(countries);
   const otherLocations = locations.slice(11).reduce((sum, [, count]) => sum + count, 0);
   return {
@@ -425,7 +430,7 @@ export async function cachedReport(
   filters: Filters,
   now: number,
   flags: Pick<Summary, 'retentionDays' | 'trackingEnabled' | 'excluded'>,
-  options: { fresh?: boolean; pinned?: boolean } = {}
+  options: { fresh?: boolean; pinned?: boolean; campaignCatalog?: Promise<Campaign[]> } = {}
 ) {
   const key = createHash('sha256')
     .update(
@@ -440,7 +445,7 @@ export async function cachedReport(
   const cacheKey = 'report:v2:' + key;
   const cached = options.fresh ? null : await store.cacheRead(cacheKey);
   if (cached) return JSON.parse(cached) as IntelligenceReport;
-  const report = await intelligenceReport(store, filters, now, flags);
+  const report = await intelligenceReport(store, filters, now, flags, options.campaignCatalog);
   await store.cacheWrite(cacheKey, JSON.stringify(report), 30).catch(() => {});
   return report;
 }

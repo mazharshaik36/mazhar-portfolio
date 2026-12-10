@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { analyticsApi, analyticsPath, istDate } from '../../shared/analytics';
 import type { Preset } from '../../shared/analytics';
-import type { PageOf } from '../../shared/intelligence';
+import type { IntelligenceReport, PageOf } from '../../shared/intelligence';
 
 export type DateRange = { range: Preset; from?: string; to?: string };
 export type VisitorsView = 'sessions' | 'events';
@@ -80,7 +80,7 @@ export async function request(action: string, params = new URLSearchParams(), in
     credentials: 'same-origin',
   });
   if (response.status === 401) {
-    location.replace(analyticsPath);
+    endAnalyticsSession();
     throw new Error('Your session has expired.');
   }
   if (!response.ok) {
@@ -90,18 +90,113 @@ export async function request(action: string, params = new URLSearchParams(), in
   return response;
 }
 
-export function post(
+export async function post(
   action: string,
   body?: object,
   params?: URLSearchParams,
   signal?: AbortSignal
 ) {
-  return request(action, params, {
+  const response = await request(action, params, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined,
     signal,
   });
+  if (action === 'campaign-write' || action === 'preference') clearReportCache();
+  return response;
+}
+
+const reportCache = new Map<string, { data: IntelligenceReport; until: number }>();
+const pendingReports = new Map<
+  string,
+  { controller: AbortController; users: number; promise: Promise<IntelligenceReport> }
+>();
+const sessionLifetime = Number(
+  document.querySelector('meta[name="analytics-session-ms"]')?.getAttribute('content')
+);
+let generation = 0;
+let sessionEnded = false;
+const sessionChannel =
+  typeof BroadcastChannel === 'undefined'
+    ? undefined
+    : new BroadcastChannel('portfolio-intelligence-session');
+
+export function clearReportCache() {
+  generation++;
+  reportCache.clear();
+}
+
+export function endAnalyticsSession(broadcast = true) {
+  if (sessionEnded) return;
+  sessionEnded = true;
+  clearReportCache();
+  for (const entry of pendingReports.values()) entry.controller.abort();
+  if (broadcast) sessionChannel?.postMessage('logout');
+  location.replace(analyticsPath);
+}
+
+sessionChannel?.addEventListener('message', (event) => {
+  if (event.data === 'logout') endAnalyticsSession(false);
+});
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) endAnalyticsSession(false);
+});
+if (sessionLifetime > 0) {
+  window.setTimeout(
+    () => endAnalyticsSession(false),
+    Math.max(0, sessionLifetime - performance.now())
+  );
+}
+
+function loadReport(params: URLSearchParams, signal: AbortSignal, reuse: boolean) {
+  params.sort();
+  const requestKey = generation + ':' + params.toString();
+  const key = new URLSearchParams(params);
+  key.delete('fresh');
+  const cacheKey = key.toString();
+  const cached = reportCache.get(cacheKey);
+  if (reuse && cached && cached.until > performance.now() && !sessionEnded)
+    return Promise.resolve(cached.data);
+  let existing = pendingReports.get(requestKey);
+  if (!existing || existing.controller.signal.aborted) {
+    const controller = new AbortController();
+    const origin = generation;
+    const promise = Promise.resolve()
+      .then(() => request('report', params, { signal: controller.signal }))
+      .then((response) => response.json() as Promise<IntelligenceReport>)
+      .then((data) => {
+        const time = performance.now();
+        if (origin === generation && !controller.signal.aborted && time < sessionLifetime) {
+          reportCache.delete(cacheKey);
+          reportCache.set(cacheKey, {
+            data,
+            until: Math.min(
+              sessionLifetime,
+              time + 15_000,
+              time + Math.max(0, data.updatedAt + 30_000 - Date.now())
+            ),
+          });
+          if (reportCache.size > 8) reportCache.delete(reportCache.keys().next().value!);
+        }
+        return data;
+      })
+      .finally(() => {
+        if (pendingReports.get(requestKey)?.controller === controller)
+          pendingReports.delete(requestKey);
+      });
+    existing = { controller, users: 0, promise };
+    pendingReports.set(requestKey, existing);
+  }
+  const entry = existing;
+  entry.users++;
+  const release = () => {
+    entry.users--;
+    queueMicrotask(() => {
+      if (entry.users === 0) entry.controller.abort();
+    });
+  };
+  signal.addEventListener('abort', release, { once: true });
+  return entry.promise.finally(() => signal.removeEventListener('abort', release));
 }
 
 export async function downloadCsv(action: 'export' | 'campaign-export' | 'health', query: string) {
@@ -137,22 +232,38 @@ function useResource<T>(action: string, query: string, revision: number, poll: b
   const [result, setResult] = useState<{ key: string; scope: string; data?: T; error?: string }>();
   const running = useRef(false);
   const lastRevision = useRef(revision);
+  const lastCycle = useRef(cycle);
+  const retry = useRef({ count: 0, after: 0 });
   const scope = action + '?' + query;
   const key = JSON.stringify([scope, revision, cycle]);
   useEffect(() => {
     const controller = new AbortController();
     const params = new URLSearchParams(query);
-    if (lastRevision.current !== revision && (action === 'report' || action === 'campaigns'))
-      params.set('fresh', '1');
+    const refreshed = lastRevision.current !== revision;
+    const polling = lastCycle.current !== cycle;
+    if (refreshed && (action === 'report' || action === 'campaigns')) params.set('fresh', '1');
     lastRevision.current = revision;
+    lastCycle.current = cycle;
     running.current = true;
-    request(action, params, { signal: controller.signal })
-      .then((response) => response.json() as Promise<T>)
+    const response =
+      action === 'report'
+        ? (loadReport(params, controller.signal, !refreshed && !polling) as Promise<T>)
+        : request(action, params, { signal: controller.signal }).then(
+            (response) => response.json() as Promise<T>
+          );
+    response
       .then((data) => {
-        if (!controller.signal.aborted) setResult({ key, scope, data });
+        if (!controller.signal.aborted) {
+          retry.current = { count: 0, after: 0 };
+          setResult({ key, scope, data });
+        }
       })
       .catch((cause: unknown) => {
-        if (!controller.signal.aborted) setResult({ key, scope, error: errorMessage(cause) });
+        if (!controller.signal.aborted) {
+          const count = Math.min(retry.current.count + 1, 3);
+          retry.current = { count, after: Date.now() + 30_000 * 2 ** (count - 1) };
+          setResult({ key, scope, error: errorMessage(cause) });
+        }
       })
       .finally(() => {
         if (!controller.signal.aborted) running.current = false;
@@ -161,12 +272,16 @@ function useResource<T>(action: string, query: string, revision: number, poll: b
       controller.abort();
       running.current = false;
     };
-  }, [action, query, key, scope, revision]);
+  }, [action, query, key, scope, revision, cycle]);
 
   useEffect(() => {
     if (!poll) return;
     const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible' && !running.current)
+      if (
+        document.visibilityState === 'visible' &&
+        !running.current &&
+        Date.now() >= retry.current.after
+      )
         setCycle((value) => value + 1);
     }, 30_000);
     return () => window.clearInterval(timer);

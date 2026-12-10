@@ -8,13 +8,20 @@ import { productionRecorder } from '../server/observability/runtime.ts';
 import { connectObservability } from '../server/observability/store.ts';
 
 const observation = observabilityConfig();
+let entry: Promise<string> | undefined;
 const handle = analyticsHandler({
   config: analyticsConfig(process.env),
   store: connectStore,
   probe: (signal) => connectStore(signal, true),
   health: adminHealth(observation, (signal) => connectObservability(observation, signal)),
-  async shell() {
-    return dashboardShell(await readFile(new URL('../dist/index.html', import.meta.url), 'utf8'));
+  async shell(sessionMs) {
+    entry ??= readFile(new URL('../dist/analytics-entry.html', import.meta.url), 'utf8').catch(
+      (error) => {
+        entry = undefined;
+        throw error;
+      }
+    );
+    return dashboardShell(await entry, sessionMs);
   },
 });
 

@@ -157,7 +157,10 @@ shape, size, input bounds and Redis session state. CSV fields are escaped for sp
 Existing UTC day and session indexes are reused. Analytics history keeps its configured rolling
 retention of up to 90 days and its 500-event daily cap. Reports and filtered pages use bounded
 bucket reads and return errors on failed storage reads. An aggregate report reuses one retained
-input snapshot across its charts and is cached for 30 seconds. The reports can require reading the
+input snapshot across its charts and is cached for 30 seconds. The dashboard reuses matching reports
+in authenticated browser memory for up to 15 seconds. [Dashboard performance](DASHBOARD_PERFORMANCE.md)
+
+The reports can require reading the
 full retained window to recover historical session starts. Recent date ranges still operate within
 that bounded index. User-facing totals count accepted records, with no estimates for dropped or
 uncollected traffic. Session and event pagination use receipt cutoffs to exclude incoming events

@@ -47,6 +47,125 @@ async function expectPortfolioBranding(page: Page) {
   await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute('content', shareImage);
 }
 
+test('Overview shares one bounded report, refreshes explicitly and pauses background requests', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.addInitScript(() => {
+    localStorage.setItem('portfolio-intelligence-preferences', JSON.stringify({ auto: true }));
+  });
+  const actions: URL[] = [];
+  const scripts: string[] = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === '/api/analytics') actions.push(url);
+    if (request.resourceType() === 'script') scripts.push(url.pathname);
+  });
+  const reportRequests = () => actions.filter((url) => url.searchParams.get('action') === 'report');
+  await signIntoWorkspace(page);
+  await expect(page.locator('.intelligence-kpi')).toHaveCount(6);
+  expect(actions.map((url) => url.searchParams.get('action'))).toEqual(['report']);
+  expect(
+    scripts.some((script) =>
+      /\/(portfolio|Campaigns|Visitors|Insights|Health|AIPortfolio)-/.test(script)
+    )
+  ).toBe(false);
+
+  await goToWorkspace(page, 'Traffic Sources');
+  await expect(page.getByRole('heading', { name: 'Source comparison' })).toBeVisible();
+  await goToWorkspace(page, 'Overview');
+  await expect(page.locator('.intelligence-kpi')).toHaveCount(6);
+  expect(reportRequests()).toHaveLength(1);
+
+  await page.clock.fastForward(16_000);
+  await goToWorkspace(page, 'Traffic Sources');
+  await expect(page.getByRole('heading', { name: 'Source comparison' })).toBeVisible();
+  expect(reportRequests()).toHaveLength(2);
+  const refreshed = page.waitForResponse((response) => response.url().includes('fresh=1'));
+  await page.getByRole('button', { name: 'Refresh' }).click();
+  await expect.poll(() => reportRequests().length).toBe(3);
+  expect(reportRequests().at(-1)?.searchParams.get('fresh')).toBe('1');
+  await refreshed;
+
+  await page.evaluate(() =>
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' })
+  );
+  await page.clock.fastForward(90_000);
+  expect(reportRequests()).toHaveLength(3);
+  await page.evaluate(() =>
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' })
+  );
+
+  let release!: () => void;
+  const blocked = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/analytics?*', async (route) => {
+    if (new URL(route.request().url()).searchParams.get('action') === 'report') await blocked;
+    await route.continue();
+  });
+  try {
+    await page.clock.fastForward(31_000);
+    await expect.poll(() => reportRequests().length).toBe(4);
+    await page.clock.fastForward(60_000);
+    expect(reportRequests()).toHaveLength(4);
+  } finally {
+    release();
+  }
+  const menu = page.getByRole('button', { name: 'Open navigation' });
+  if (await menu.isVisible()) await menu.click();
+  await page.getByRole('button', { name: 'Sign Out' }).click();
+  await expect(page.getByLabel('Admin password')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Source comparison' })).toHaveCount(0);
+  expect((await page.request.get('/api/analytics?action=report')).status()).toBe(401);
+});
+
+test('a slower report for an obsolete date range cannot replace the active Overview', async ({
+  page,
+}) => {
+  await signIntoWorkspace(page);
+  const visitors = page.getByRole('heading', { name: 'Unique visitors' }).locator('..');
+  await expect(visitors).toBeVisible();
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let finishObsolete!: () => void;
+  const obsoleteFinished = new Promise<void>((resolve) => {
+    finishObsolete = resolve;
+  });
+  await page.route('**/api/analytics?*', async (route) => {
+    const url = new URL(route.request().url());
+    const range = url.searchParams.get('range');
+    if (url.searchParams.get('action') !== 'report' || !['30d', '90d'].includes(range ?? '')) {
+      await route.continue();
+      return;
+    }
+    const response = await route.fetch();
+    const data = await response.json();
+    if (range === '30d') await held;
+    data.counts.visitors = range === '30d' ? 123 : 456;
+    try {
+      await route.fulfill({ response, json: data });
+    } catch (error) {
+      if (range !== '30d') throw error;
+    } finally {
+      if (range === '30d') finishObsolete();
+    }
+  });
+  try {
+    const obsolete = page.waitForRequest((request) => request.url().includes('range=30d'));
+    await page.getByLabel('Date range (IST)').selectOption('30d');
+    await obsolete;
+    await page.getByLabel('Date range (IST)').selectOption('90d');
+    await expect(visitors.locator('strong')).toHaveText('456');
+  } finally {
+    release();
+  }
+  await obsoleteFinished;
+  await expect(visitors.locator('strong')).toHaveText('456');
+});
+
 test('server sign-in guards dashboard and APIs; dashboard supports IST, session details and CSV', async ({
   page,
   request,
@@ -68,7 +187,9 @@ test('server sign-in guards dashboard and APIs; dashboard supports IST, session 
   await expectAnalyticsBranding(page);
   await page.reload();
   await expectAnalyticsBranding(page);
-  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Overview', exact: true, level: 1 })
+  ).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Traffic overview' })).toBeVisible();
   await goToWorkspace(page, 'Settings');
   const settingsPolling = page.getByRole('checkbox', { name: 'Auto-refresh (30s)' });

@@ -1,4 +1,5 @@
 import { Readable } from 'node:stream';
+import { fileURLToPath } from 'node:url';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import react from '@vitejs/plugin-react';
@@ -75,6 +76,10 @@ export default defineConfig({
   plugins: [react(), localAI()],
   build: {
     rollupOptions: {
+      input: {
+        portfolio: fileURLToPath(new URL('./index.html', import.meta.url)),
+        analytics: fileURLToPath(new URL('./analytics-entry.html', import.meta.url)),
+      },
       output: {
         manualChunks(id) {
           if (id.includes('/node_modules/prosemirror-')) return 'editor-engine';

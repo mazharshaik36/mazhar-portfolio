@@ -35,8 +35,11 @@ function setup(options = {}) {
     config: fixtureConfig,
     now: () => now,
     store: () => store,
-    shell: async () =>
-      dashboardShell('<script type="module" crossorigin src="/assets/index-fixture.js"></script>'),
+    shell: async (sessionMs) =>
+      dashboardShell(
+        '<script type="module" crossorigin src="/assets/index-fixture.js"></script>',
+        sessionMs
+      ),
     ...options,
   });
   function call(

@@ -71,10 +71,14 @@ test(
         break;
       await setTimeout(25);
     }
+    let pipelines = 0;
     const redis = new Redis(
       {
-        request: ({ body, path }) =>
-          path?.[0] === 'pipeline' ? Promise.all(body.map(command)) : command(body),
+        request: ({ body, path }) => {
+          if (path?.[0] !== 'pipeline') return command(body);
+          pipelines++;
+          return Promise.all(body.map(command));
+        },
       },
       { automaticDeserialization: false, enableAutoPipelining: false }
     );
@@ -320,6 +324,13 @@ test(
       (await collect(store, { ...window, end: timestamp + dayMs + 1 }))[0].event.id,
       id(6)
     );
+    const wide = { start: timestamp - 12 * dayMs, end: timestamp + dayMs + 1 };
+    const beforeRead = pipelines;
+    const orderedWide = await collect(store, wide);
+    assert.equal(pipelines - beforeRead, 3);
+    const beforeFullScan = pipelines;
+    assert.deepEqual(await collect(store, { ...wide, fullScan: true }), orderedWide);
+    assert.equal(pipelines - beforeFullScan, 2);
     const firstDay = Math.floor(timestamp / dayMs);
     for (const key of [
       `day:${firstDay}`,

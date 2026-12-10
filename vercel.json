@@ -5,7 +5,7 @@
       "supportsCancellation": true
     },
     "api/analytics.ts": {
-      "includeFiles": "dist/index.html",
+      "includeFiles": "dist/analytics-entry.html",
       "maxDuration": 25
     },
     "api/health.ts": {
@@ -13,6 +13,11 @@
     }
   },
   "redirects": [
+    {
+      "source": "/analytics-entry.html",
+      "destination": "/admin/analytics",
+      "permanent": false
+    },
     {
       "source": "/privacy",
       "destination": "/?privacy=1",

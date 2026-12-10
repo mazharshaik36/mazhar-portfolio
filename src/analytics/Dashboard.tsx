@@ -21,17 +21,25 @@ import {
 import {
   activityPageSizes,
   analyticsFavicon,
-  analyticsPath,
   dayMs,
   formatIst,
   istDate,
   istStart,
 } from '../../shared/analytics';
-import type { Preset, Summary } from '../../shared/analytics';
+import type { Preset } from '../../shared/analytics';
+import type { IntelligenceReport } from '../../shared/intelligence';
 import { healthTabs } from '../../shared/observability';
 import type { HealthTab } from '../../shared/observability';
 import PortfolioDialog, { DialogCloseButton } from '../components/modals/PortfolioDialog';
-import { defaults, errorMessage, post, preferenceKey, useReport } from './client';
+import {
+  clearReportCache,
+  defaults,
+  endAnalyticsSession,
+  errorMessage,
+  post,
+  preferenceKey,
+  useReport,
+} from './client';
 import type {
   DateRange,
   Preferences,
@@ -39,7 +47,7 @@ import type {
   VisitorsView,
   WorkspaceSection,
 } from './client';
-import { Panel, SelectField, StateMessage } from './ui';
+import { SelectField, StateMessage } from './ui';
 import './dashboard.css';
 
 const Overview = lazy(() => import('./sections/Overview'));
@@ -49,6 +57,16 @@ const Engagement = lazy(() => import('./sections/Engagement'));
 const Campaigns = lazy(() => import('./sections/Campaigns'));
 const Insights = lazy(() => import('./sections/Insights'));
 const Health = lazy(() => import('./health/Health'));
+const Settings = lazy(() => import('./sections/Settings'));
+
+function OverviewRoute(props: SectionProps) {
+  const resource = useReport<IntelligenceReport>('report', props);
+  return (
+    <Suspense fallback={<StateMessage loading />}>
+      <Overview {...resource} />
+    </Suspense>
+  );
+}
 
 const navigation = [
   {
@@ -301,115 +319,6 @@ function RangeControls({
   );
 }
 
-function Settings({
-  props,
-  update,
-}: {
-  props: SectionProps;
-  update: (value: Partial<Preferences>) => void;
-}) {
-  const [revision, setRevision] = useState(0);
-  const [message, setMessage] = useState('');
-  const [busy, setBusy] = useState(false);
-  const { data, error, loading } = useReport<
-    Pick<Summary, 'retentionDays' | 'trackingEnabled' | 'excluded' | 'updatedAt'>
-  >('settings', { ...props, revision: props.revision + revision }, false, '');
-  const { preferences } = props;
-  async function exclusion(excluded: boolean) {
-    setBusy(true);
-    setMessage('');
-    try {
-      await post('preference', { excluded });
-      setRevision((value) => value + 1);
-    } catch (cause) {
-      setMessage(errorMessage(cause));
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <div className="intelligence-two-columns">
-      <Panel title="Analytics collection">
-        <StateMessage loading={loading && !data} error={error || message} />
-        {data && (
-          <div className="intelligence-settings">
-            <strong className="intelligence-pill">
-              {data.trackingEnabled ? 'Collection enabled' : 'Collection disabled'}
-            </strong>
-            <p>
-              {data.excluded
-                ? 'This browser is excluded after sign-out.'
-                : 'Signed-in visits from this browser are excluded.'}
-            </p>
-            <button
-              type="button"
-              disabled={busy || loading}
-              onClick={() => void exclusion(!data.excluded)}
-            >
-              {data.excluded ? 'Re-enable tracking for this browser' : 'Exclude this browser'}
-            </button>
-          </div>
-        )}
-      </Panel>
-      <Panel title="Dashboard preferences">
-        <div className="intelligence-settings">
-          <label className="analytics-toggle">
-            <input
-              type="checkbox"
-              checked={preferences.auto}
-              onChange={(event) => update({ auto: event.currentTarget.checked })}
-            />{' '}
-            Auto-refresh (30s)
-          </label>
-          <label className="analytics-toggle">
-            <input
-              type="checkbox"
-              checked={preferences.collapsed}
-              onChange={(event) => update({ collapsed: event.currentTarget.checked })}
-            />{' '}
-            Start with sidebar collapsed
-          </label>
-          <SelectField
-            label="Default rows per page"
-            value={String(preferences.pageSize)}
-            options={activityPageSizes.map((value) => [String(value), String(value)])}
-            onChange={(value) => update({ pageSize: Number(value) })}
-          />
-          <SelectField
-            label="Default Visitors view"
-            value={preferences.view}
-            options={[
-              ['sessions', 'Visitor Sessions'],
-              ['events', 'Individual Events'],
-            ]}
-            onChange={(value) => update({ view: value as VisitorsView })}
-          />
-        </div>
-      </Panel>
-      <Panel title="Data and privacy">
-        <div className="intelligence-settings">
-          {data && (
-            <p>
-              Activity is retained for up to <strong>{data.retentionDays} days</strong>.
-            </p>
-          )}
-          <p>
-            Timestamps and reporting boundaries use Asia/Kolkata (IST). Activity is anonymous and
-            locations are approximate.
-          </p>
-          <p>
-            Consent requirements, opt-out, and Global Privacy Control are enforced on collection.
-            Owner browser exclusion persists after sign-out.
-          </p>
-          <a className="intelligence-link" href="/?privacy=1">
-            Open the portfolio privacy disclosure <ArrowUpRight size={14} aria-hidden="true" />
-          </a>
-        </div>
-      </Panel>
-    </div>
-  );
-}
-
 export default function Dashboard() {
   const [route, setRoute] = useState(getLocation);
   const [preferences, setPreferences] = useState(readPreferences);
@@ -461,7 +370,13 @@ export default function Dashboard() {
 
   const update = (values: Partial<Preferences>) =>
     setPreferences((previous) => ({ ...previous, ...values }));
-  const onUpdated = useCallback((time: number) => setUpdated({ section: active, time }), [active]);
+  const onUpdated = useCallback(
+    (time: number) =>
+      setUpdated((value) =>
+        value?.section === active && value.time === time ? value : { section: active, time }
+      ),
+    [active]
+  );
   const props = { range, revision, preferences, onUpdated };
   const navigate = () => setDrawer(false);
   async function signOut() {
@@ -469,7 +384,7 @@ export default function Dashboard() {
     setError('');
     try {
       await post('logout');
-      location.replace(analyticsPath);
+      endAnalyticsSession();
     } catch (cause) {
       setError(errorMessage(cause));
       setSigningOut(false);
@@ -538,7 +453,10 @@ export default function Dashboard() {
             <button
               type="button"
               className="intelligence-header-action"
-              onClick={() => setRevision((value) => value + 1)}
+              onClick={() => {
+                clearReportCache();
+                setRevision((value) => value + 1);
+              }}
             >
               <RefreshCw size={16} aria-hidden="true" /> Refresh
             </button>
@@ -561,7 +479,7 @@ export default function Dashboard() {
           </p>
         )}
         <Suspense fallback={<StateMessage loading />}>
-          {active === 'overview' && <Overview {...props} />}
+          {active === 'overview' && <OverviewRoute {...props} />}
           {active === 'visitors' && <Visitors {...props} view={route.view ?? preferences.view} />}
           {active === 'engagement' && <Engagement {...props} />}
           {active === 'traffic' && <Traffic {...props} />}

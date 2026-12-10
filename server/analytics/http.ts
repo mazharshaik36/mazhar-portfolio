@@ -53,7 +53,7 @@ type Configuration = {
 type Dependencies = {
   config: Configuration;
   store: (signal: AbortSignal) => AnalyticsStore;
-  shell: () => Promise<string>;
+  shell: (sessionMs: number) => Promise<string>;
   now?: () => number;
   probe?: (signal: AbortSignal) => AnalyticsStore;
   health?: (request: Request, action: 'health' | 'health-write', now: number) => Promise<Response>;
@@ -120,7 +120,7 @@ ${
 <a href="/">Back to portfolio</a></main></body></html>`;
 }
 
-export function dashboardShell(index: string) {
+export function dashboardShell(index: string, sessionMs: number) {
   const assets = index.match(
     /<(?:script type="module" crossorigin src="\/assets\/[^"]+"><\/script|link rel="(?:stylesheet|modulepreload)" crossorigin href="\/assets\/[^"]+")>/g
   );
@@ -128,6 +128,7 @@ export function dashboardShell(index: string) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#080b12">
+<meta name="analytics-session-ms" content="${sessionMs}">
 ${analyticsHead}${assets.join('')}
 </head><body><div id="root"></div></body></html>`;
 }
@@ -385,7 +386,7 @@ export function analyticsHandler({
       ) {
         return page ? html(loginPage(), 401) : error('Authentication required.', 401);
       }
-      if (action === 'page') return html(await shell());
+      if (action === 'page') return html(await shell(Number(token.split('.')[1]) * 1000 - now));
       if (action === 'health' || action === 'health-write') {
         return health
           ? await health(request, action, now)
@@ -500,12 +501,20 @@ export function analyticsHandler({
             typeof insightInput.regenerate !== 'boolean')
         )
           return error('Invalid insights request.', 400);
-        const report = await operationSpan('analytics-aggregation', () =>
-          cachedReport(store, filters, now, flags, {
-            fresh: params.get('fresh') === '1' || (action === 'campaigns' && !params.has('asOf')),
-            pinned: action === 'campaigns' && params.has('asOf'),
-          })
-        );
+        const campaignCatalog =
+          action === 'campaigns' || action === 'campaign-export'
+            ? store.listCampaigns()
+            : undefined;
+        const [report, catalog] = await Promise.all([
+          operationSpan('analytics-aggregation', () =>
+            cachedReport(store, filters, now, flags, {
+              fresh: params.get('fresh') === '1' || (action === 'campaigns' && !params.has('asOf')),
+              pinned: action === 'campaigns' && params.has('asOf'),
+              campaignCatalog,
+            })
+          ),
+          campaignCatalog,
+        ]);
         if (action === 'report') return json(report);
         if (action === 'insights') {
           const result = await generateInsights(
@@ -524,7 +533,7 @@ export function analyticsHandler({
           return json(result);
         }
         const campaigns = campaignRecords(
-          (await store.listCampaigns()).filter((campaign) => campaign.createdAt <= asOf),
+          (catalog ?? []).filter((campaign) => campaign.createdAt <= asOf),
           report.campaignMetrics,
           params
         );

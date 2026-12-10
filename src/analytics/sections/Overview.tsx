@@ -3,8 +3,7 @@ import { primaryMetrics } from '../../../shared/intelligence';
 import type { IntelligenceReport, PrimaryMetric } from '../../../shared/intelligence';
 import { RankChart, Trend } from '../Charts';
 import SessionRows from '../SessionRows';
-import { duration, num, percent, useReport } from '../client';
-import type { SectionProps } from '../client';
+import { duration, num, percent } from '../client';
 import { Panel, StateMessage, ViewAll } from '../ui';
 
 const metrics = {
@@ -36,8 +35,15 @@ function metricValue(metric: PrimaryMetric, value: number) {
   return metric === 'averageEngagementSeconds' ? duration(value) : num.format(value);
 }
 
-export default function Overview(props: SectionProps) {
-  const { data, loading, error } = useReport<IntelligenceReport>('report', props);
+export default function Overview({
+  data,
+  loading,
+  error,
+}: {
+  data?: IntelligenceReport;
+  loading: boolean;
+  error?: string;
+}) {
   if (!data) return <StateMessage loading={loading} error={error} />;
   const { counts, charts } = data;
   return (

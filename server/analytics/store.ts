@@ -6,7 +6,13 @@ import { cacheSample, observeRedis } from '../observability/instrument.ts';
 
 export type PendingActivity = Omit<Activity, 'visitorType'>;
 export type IndexedActivity = { cursor: string; event: Activity };
-export type ReadWindow = { start: number; end: number; cursor?: string; session?: string };
+export type ReadWindow = {
+  start: number;
+  end: number;
+  cursor?: string;
+  session?: string;
+  fullScan?: boolean;
+};
 
 export type PageWindow = Pick<ReadWindow, 'start' | 'end'> & { page: number; pageSize: number };
 export type IndexedPage = { rows: IndexedActivity[]; totalRecords: number; page: number };
@@ -197,7 +203,7 @@ export function createStore(
       return result === 1;
     },
 
-    async *read({ start, end, cursor, session }) {
+    async *read({ start, end, cursor, session, fullScan }) {
       if (end <= start) return;
       const lower: `(${string}` | `[${string}` = `[${timestampKey(start)}:`;
       const upper: `(${string}` | `[${string}` = `(${timestampKey(end)}:`;
@@ -213,9 +219,10 @@ export function createStore(
       let day = session
         ? Math.max(firstDay, cursorDay ?? firstDay)
         : Math.min(lastDay, cursorDay ?? lastDay);
+      const batchSize = fullScan ? 12 : readBatchSize;
       while (day >= firstDay && day <= lastDay) {
         const pipeline = redis.pipeline();
-        for (let i = 0; i < readBatchSize && day >= firstDay && day <= lastDay; i++, day += step) {
+        for (let i = 0; i < batchSize && day >= firstDay && day <= lastDay; i++, day += step) {
           pipeline.zrange(
             session ? key(`journey:${session}:${day}`) : bucket(day),
             session ? min : max,

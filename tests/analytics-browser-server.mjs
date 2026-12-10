@@ -16,7 +16,8 @@ const handle = analyticsHandler({
   config: { ...fixtureConfig, enabled: false },
   store: () => store,
   health: health.admin,
-  shell: async () => dashboardShell(await readFile('dist/index.html', 'utf8')),
+  shell: async (expiresAt) =>
+    dashboardShell(await readFile('dist/analytics-entry.html', 'utf8'), expiresAt),
 });
 
 await preview({
