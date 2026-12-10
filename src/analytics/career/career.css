@@ -1,0 +1,130 @@
+.career-stack,
+.career-form {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.career-form label,
+.career-field {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.career-form label:has(input[type='checkbox']) {
+  display: flex;
+  align-items: center;
+}
+.career-form fieldset {
+  min-width: 0;
+  border: 1px solid var(--intel-border);
+  border-radius: 10px;
+  padding: 0.9rem;
+}
+.career-grid,
+.career-columns {
+  display: grid;
+  gap: 0.9rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-width: 0;
+}
+.career-full {
+  grid-column: 1 / -1;
+}
+.career-form textarea {
+  min-height: 96px;
+  font: inherit;
+  resize: vertical;
+}
+.career-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+.career-actions button {
+  min-height: 40px;
+}
+.career-submit {
+  justify-content: end;
+}
+.career-submit button {
+  min-width: 114px;
+}
+.career-filter-actions {
+  flex-direction: column;
+  align-items: stretch;
+}
+.career-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.career-table-wrap th,
+.career-table-wrap td {
+  overflow-wrap: anywhere;
+}
+.career-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.8rem;
+}
+.career-board section,
+.career-round {
+  border: 1px solid var(--intel-border);
+  padding: 0.8rem;
+  border-radius: 10px;
+}
+.career-board h3 {
+  font-size: 0.9rem;
+  margin: 0 0 0.6rem;
+}
+.career-list,
+.career-bars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.55rem;
+}
+.career-list > li {
+  padding: 0.45rem 0;
+  overflow-wrap: anywhere;
+}
+.career-bars li {
+  display: grid;
+  grid-template-columns: minmax(5.5rem, 1fr) minmax(3rem, 1.15fr) max-content;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.85rem;
+}
+.career-bars li span,
+.career-kpi {
+  overflow-wrap: anywhere;
+}
+.career-bars meter {
+  width: 100%;
+  height: 1.05rem;
+  accent-color: var(--accent);
+}
+.career-notes {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.career-overdue {
+  font-weight: 700;
+  color: var(--danger, var(--text));
+}
+
+@media (max-width: 670px) {
+  .career-grid,
+  .career-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .career-submit {
+    justify-content: stretch;
+  }
+  .career-submit > button {
+    flex: 1;
+  }
+}

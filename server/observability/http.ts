@@ -369,7 +369,8 @@ function authorized(request: Request, secret: string | undefined) {
 export function publicHealth(
   config: ObserveConfig,
   connect: (signal: AbortSignal) => ObserveStore,
-  clock = Date.now
+  clock = Date.now,
+  afterReport?: (trigger: 'schedule' | 'manual', now: number) => void
 ) {
   return async (request: Request) => {
     const action = new URL(request.url).searchParams.get('action');
@@ -391,6 +392,11 @@ export function publicHealth(
       await Promise.all(data.data.checks.map((item) => store.check(item)));
       await evaluateIncidents(store, config, now);
       await deliverAlerts(store, config, now);
+      if (data.data.checks.some((check) => check.at >= now - 5 * 60_000)) {
+        const trigger =
+          request.headers.get('x-portfolio-monitor-trigger') === 'schedule' ? 'schedule' : 'manual';
+        afterReport?.(trigger, now);
+      }
       return reply({ accepted: true });
     } catch {
       return error('Monitor report temporarily unavailable.', 503);

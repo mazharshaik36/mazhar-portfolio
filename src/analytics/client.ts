@@ -18,6 +18,11 @@ export type WorkspaceSection =
   | 'traffic'
   | 'campaigns'
   | 'insights'
+  | 'career-overview'
+  | 'applications'
+  | 'job-match'
+  | 'conversions'
+  | 'follow-ups'
   | 'system-health'
   | 'settings';
 export type SectionProps = {
@@ -124,6 +129,7 @@ const sessionChannel =
 export function clearReportCache() {
   generation++;
   reportCache.clear();
+  window.dispatchEvent(new Event('portfolio-analytics-cache-clear'));
 }
 
 export function endAnalyticsSession(broadcast = true) {

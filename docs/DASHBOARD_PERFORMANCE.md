@@ -76,3 +76,67 @@ The local telemetry microbenchmark used seven alternating 10,000-call rounds wit
 ## Free-tier safeguards
 
 The report-memory cache adds no Redis keys or persistent browser storage. Full scans keep the same command count and retention coverage. A larger pipeline can transfer more events at once. The 12-day limit and existing 500-record day cap bound that batch, while the legacy cursor paths retain their smaller read batches. The lower request count on warm navigation avoids the corresponding serverless invocations and telemetry. Monitoring configuration, alert delivery, storage caps, and Gemini call paths remain in place. Production account usage and authenticated latency require authorized access. The local timings cannot establish those values.
+
+## Portfolio Intelligence 4.0
+
+Baseline `0e54d4f` and the 4.0 release candidate used the same Chrome, Vite preview, local authentication and 248-event fixture methodology described above. Each timed dashboard device used six new browser contexts and DOM mutation timing for the shell and first Overview KPIs. Mobile used the same 80 ms latency, 200,000 B/s download and 100,000 B/s upload.
+
+| Dashboard measurement                 | Device           |     3.1 |     4.0 | 4.0 minus 3.1 | Samples per version |
+| ------------------------------------- | ---------------- | ------: | ------: | ------------: | ------------------: |
+| Authenticated shell (ms)              | Desktop          |   332.5 |   307.0 | -25.5 (-7.7%) |                   6 |
+| Authenticated shell (ms)              | Tablet           |   335.0 |   307.5 | -27.5 (-8.2%) |                   6 |
+| Authenticated shell (ms)              | Throttled mobile |   859.2 |   847.0 | -12.2 (-1.4%) |                   6 |
+| First Overview KPIs (ms)              | Desktop          |   357.4 |   328.9 | -28.5 (-8.0%) |                   6 |
+| First Overview KPIs (ms)              | Tablet           |   359.5 |   328.2 | -31.3 (-8.7%) |                   6 |
+| First Overview KPIs (ms)              | Throttled mobile | 1,025.7 | 1,032.3 |  +6.7 (+0.6%) |                   6 |
+| Warm return to Overview (ms)          | Desktop          |    14.6 |    19.4 | +4.9 (+33.7%) |                   6 |
+| Warm return to Overview (ms)          | Tablet           |    13.7 |    17.9 | +4.2 (+31.0%) |                   6 |
+| Warm return to Overview (ms)          | Throttled mobile |    14.5 |    19.1 | +4.6 (+31.8%) |                   6 |
+| Initial compressed JavaScript (B)     | All              |  88,644 |  89,204 |  +560 (+0.6%) |                  18 |
+| Initial API and report requests       | All              |       1 |       1 |        0 (0%) |                  18 |
+| Initial career API or Gemini requests | All              |       0 |       0 |             0 |                  18 |
+| Warm navigation requests, median      | All              |       1 |       1 |        0 (0%) |                  18 |
+
+All 18 initial loads downloaded the original Overview data and no career route chunks. The additional 560 bytes contain sidebar navigation and lazy import references in the private entry. Seventeen of 18 full navigation sequences reused the first response in the initial 4.0 run. A mobile sequence made a second request in this run. The age-instrumented repeat reused the report in all 18 sequences with snapshots within the normal 30-second age limit. The suite separately verifies an expired report refresh. The exact snapshot age in the outlying first run was unavailable. The repeated first-KPI medians were 334.1 ms desktop, 340.1 ms tablet and 1,039.8 ms throttled mobile. The original mobile first-KPI ranges were 1,008.3–1,106.0 ms for 3.1 and 1,021.7–1,060.3 ms for 4.0. The warm return medians differed by 4.2–4.8 ms in these six-sample runs.
+
+### Public startup
+
+The 3.1 archive and 4.0 builds were served with gzip in alternating fresh-context samples. Chrome recorded the public brand’s first DOM render. The desktop and mobile timings below come from the same interleaved run. The public startup JavaScript and CSS asset hashes match the 3.1 archive.
+
+| Public measurement                 |     3.1 |     4.0 | 4.0 minus 3.1 | Samples per version |
+| ---------------------------------- | ------: | ------: | ------------: | ------------------: |
+| Desktop first render (ms)          |    80.1 |    83.1 |  +3.0 (+3.8%) |                   6 |
+| Throttled mobile first render (ms) | 1,003.8 |   999.2 |  -4.6 (-0.5%) |                   6 |
+| Compressed JavaScript (B)          | 133,349 | 133,349 |        0 (0%) |                  12 |
+| Initial script requests            |       3 |       3 |        0 (0%) |                  12 |
+
+Desktop first-render samples ranged from 73.9–90.5 ms for 3.1 and 75.4–98.1 ms for 4.0. Throttled mobile ranges were 991.9–1,008.7 ms and 990.0–1,008.7 ms. The small timing differences occurred with identical public assets. Browser tests and the benchmark verified that private modules did not load on the public startup path.
+
+### API and Redis
+
+The same 248- and 6,000-event datasets and 12 ms modeled Redis transport ran six cold and six warm API requests for each date range. Results include authentication and serialization. Changes in host timing are visible in the 6,000-event cases even though the report query, command counts and response bytes match.
+
+| Events and range | 3.1 cold API (ms) | 4.0 cold API (ms) |   4.0 minus 3.1 | Samples per version |
+| ---------------- | ----------------: | ----------------: | --------------: | ------------------: |
+| 248 · 7d         |             144.3 |             138.7 |    -5.7 (-3.9%) |                   6 |
+| 248 · 30d        |             137.8 |             139.3 |    +1.5 (+1.1%) |                   6 |
+| 248 · 90d        |             137.2 |             139.8 |    +2.6 (+1.9%) |                   6 |
+| 6,000 · 7d       |             211.4 |             183.9 |  -27.4 (-13.0%) |                   6 |
+| 6,000 · 30d      |             230.7 |             185.7 |  -45.1 (-19.5%) |                   6 |
+| 6,000 · 90d      |             344.8 |             211.8 | -133.1 (-38.6%) |                   6 |
+
+All 36 cold requests in each version used 11 Redis transport calls and 94 client commands. The 36 warm requests used two transport calls and two commands each. Twelve equivalent protected report bodies matched byte-for-byte, with both data volumes and all three ranges across cold and warm requests. The isolated Redis test measured four commands for Career Overview beyond the existing session check, with no command added to Analytics Overview.
+
+### Career views
+
+The same fresh-context fixture navigation used MutationObserver timestamps from each navigation to rendered results. Career data was empty. Each initial career view used one read. A return to Career Overview used the document cache in all 18 samples and generated zero additional career requests. Opening Job Match AI generated zero Gemini or write requests.
+
+| Career view                      | 3.1           | Desktop (ms) | Tablet (ms) | Throttled mobile (ms) | Samples per device |
+| -------------------------------- | ------------- | -----------: | ----------: | --------------------: | -----------------: |
+| Career Overview initial KPIs     | Not available |        316.8 |       316.7 |                 407.5 |                  6 |
+| Application table empty state    | Not available |        318.6 |       320.0 |                 418.3 |                  6 |
+| Cached return to Career Overview | Not available |          2.2 |         2.2 |                   3.8 |                  6 |
+| Job Match assessment history     | Not available |        314.5 |       312.7 |                 399.0 |                  6 |
+| Follow-up queue empty state      | Not available |        312.1 |       312.3 |                 402.8 |                  6 |
+
+Authenticated production render duration, live provider quotas and account-wide resource use were **NOT MEASURED**. Review [Career Intelligence](CAREER_INTELLIGENCE.md) for storage bounds, measured fixture costs and optional notification consumption.

@@ -50,12 +50,40 @@ type Configuration = {
   insightMinimum?: number;
 };
 
+const careerActions = [
+  'career-overview',
+  'career-applications',
+  'career-application',
+  'career-context',
+  'career-engagement',
+  'career-conversions',
+  'career-assessments',
+  'career-assessment',
+  'career-followups',
+  'career-settings',
+  'career-export',
+  'career-write',
+] as const;
+type CareerAction = (typeof careerActions)[number];
+type CareerResult = { data: unknown } | { csv: string } | { error: string; status: number };
+
 type Dependencies = {
   config: Configuration;
   store: (signal: AbortSignal) => AnalyticsStore;
   shell: (sessionMs: number) => Promise<string>;
   now?: () => number;
   probe?: (signal: AbortSignal) => AnalyticsStore;
+  career?: (
+    action: CareerAction,
+    context: {
+      params: URLSearchParams;
+      body: unknown;
+      now: number;
+      signal: AbortSignal;
+      store: AnalyticsStore;
+      retentionDays: number;
+    }
+  ) => Promise<CareerResult>;
   health?: (request: Request, action: 'health' | 'health-write', now: number) => Promise<Response>;
 };
 
@@ -215,6 +243,7 @@ export function analyticsHandler({
   shell,
   probe,
   health,
+  career,
   now: clock = Date.now,
 }: Dependencies) {
   const configured = /^[a-f0-9]{64}$/.test(config.secret) && validPasswordHash(config.passwordHash);
@@ -230,6 +259,7 @@ export function analyticsHandler({
         ? 'login'
         : 'page'
       : url.searchParams.get('action');
+    const careerAction = careerActions.find((name) => name === action);
     const secure = config.deployed || url.protocol === 'https:';
     const allowedMethod = [
       'login',
@@ -240,6 +270,7 @@ export function analyticsHandler({
       'campaign-write',
       'insights',
       'health-write',
+      'career-write',
     ].includes(action ?? '')
       ? 'POST'
       : 'GET';
@@ -352,6 +383,7 @@ export function analyticsHandler({
       }
 
       if (
+        !careerAction &&
         ![
           'page',
           'summary',
@@ -387,6 +419,25 @@ export function analyticsHandler({
         return page ? html(loginPage(), 401) : error('Authentication required.', 401);
       }
       if (action === 'page') return html(await shell(Number(token.split('.')[1]) * 1000 - now));
+      if (careerAction) {
+        if (!career) return error('Career Intelligence is unavailable.', 503);
+        const body = careerAction === 'career-write' ? await jsonBody(request, 32_000) : null;
+        const result = await career(careerAction, {
+          params: url.searchParams,
+          body,
+          now,
+          signal,
+          store,
+          retentionDays: config.retentionDays,
+        });
+        if ('error' in result) return error(result.error, result.status);
+        if ('csv' in result)
+          return reply(result.csv, 200, {
+            'Content-Type': 'text/csv; charset=utf-8',
+            'Content-Disposition': 'attachment; filename="career-applications.csv"',
+          });
+        return json(result.data);
+      }
       if (action === 'health' || action === 'health-write') {
         return health
           ? await health(request, action, now)

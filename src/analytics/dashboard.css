@@ -1280,3 +1280,17 @@
     margin-top: 0;
   }
 }
+
+.intelligence-app:not(.intelligence-collapsed) .intelligence-sidebar .intelligence-nav {
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+@media (max-height: 830px) {
+  .intelligence-sidebar .intelligence-nav {
+    gap: 14px;
+  }
+  .intelligence-collapsed .intelligence-sidebar .intelligence-nav {
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+}

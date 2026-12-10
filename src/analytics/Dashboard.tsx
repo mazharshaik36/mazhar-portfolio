@@ -56,6 +56,11 @@ const Traffic = lazy(() => import('./sections/Traffic'));
 const Engagement = lazy(() => import('./sections/Engagement'));
 const Campaigns = lazy(() => import('./sections/Campaigns'));
 const Insights = lazy(() => import('./sections/Insights'));
+const CareerOverview = lazy(() => import('./career/Overview'));
+const Applications = lazy(() => import('./career/Applications'));
+const JobMatch = lazy(() => import('./career/JobMatch'));
+const Conversions = lazy(() => import('./career/Conversions'));
+const FollowUps = lazy(() => import('./career/FollowUps'));
 const Health = lazy(() => import('./health/Health'));
 const Settings = lazy(() => import('./sections/Settings'));
 
@@ -104,6 +109,36 @@ const navigation = [
     title: 'AI Insights',
     icon: Sparkles,
     description: 'Review evidence-backed observations and choose portfolio experiments.',
+  },
+  {
+    id: 'career-overview',
+    title: 'Career Overview',
+    icon: Gauge,
+    description: 'Track applications, hiring milestones, and upcoming activity.',
+  },
+  {
+    id: 'applications',
+    title: 'Applications',
+    icon: Tags,
+    description: 'Manage job opportunities from saved posting to recorded outcome.',
+  },
+  {
+    id: 'job-match',
+    title: 'Job Match AI',
+    icon: Sparkles,
+    description: 'Review job requirements against documented portfolio evidence.',
+  },
+  {
+    id: 'conversions',
+    title: 'Conversions',
+    icon: BarChart3,
+    description: 'Compare anonymous portfolio engagement and recorded hiring outcomes.',
+  },
+  {
+    id: 'follow-ups',
+    title: 'Follow-ups',
+    icon: CalendarDays,
+    description: 'Manage reminders, interviews, and application deadlines.',
   },
   {
     id: 'system-health',
@@ -197,6 +232,7 @@ function Navigation({
         className="intelligence-nav-item"
         aria-current={active === id ? 'page' : undefined}
         aria-label={title}
+        title={collapsed ? title : undefined}
         href={'#' + id}
         key={id}
         onClick={onNavigate}
@@ -214,8 +250,12 @@ function Navigation({
   return (
     <nav className="intelligence-nav" aria-label="Intelligence navigation">
       <div className="intelligence-nav-group">
-        <p>Workspace</p>
-        {navigation.slice(0, -2).map(link)}
+        <p>Analytics</p>
+        {navigation.slice(0, 6).map(link)}
+      </div>
+      <div className="intelligence-nav-group">
+        <p>Career</p>
+        {navigation.slice(6, -2).map(link)}
       </div>
       <div className="intelligence-nav-group intelligence-nav-system">
         <p>System</p>
@@ -441,15 +481,19 @@ export default function Dashboard() {
         <header className="intelligence-header">
           <div className="intelligence-header-copy">
             <p className="intelligence-context">
-              {active === 'settings' || active === 'system-health' ? 'System' : 'Workspace'}
+              {active === 'settings' || active === 'system-health'
+                ? 'System'
+                : navigation.slice(6, -2).some((item) => item.id === active)
+                  ? 'Career'
+                  : 'Workspace'}
             </p>
             <h1>{current.title}</h1>
             <p>{current.description}</p>
           </div>
           <div className="intelligence-header-tools">
-            {active !== 'settings' && active !== 'system-health' && (
-              <RangeControls range={range} onChange={setRange} />
-            )}
+            {!['settings', 'system-health', 'applications', 'job-match', 'follow-ups'].includes(
+              active
+            ) && <RangeControls range={range} onChange={setRange} />}
             <button
               type="button"
               className="intelligence-header-action"
@@ -485,6 +529,11 @@ export default function Dashboard() {
           {active === 'traffic' && <Traffic {...props} />}
           {active === 'campaigns' && <Campaigns {...props} />}
           {active === 'insights' && <Insights {...props} />}
+          {active === 'career-overview' && <CareerOverview {...props} />}
+          {active === 'applications' && <Applications {...props} />}
+          {active === 'job-match' && <JobMatch {...props} />}
+          {active === 'conversions' && <Conversions {...props} />}
+          {active === 'follow-ups' && <FollowUps {...props} />}
           {active === 'system-health' && <Health {...props} tab={route.health} />}
           {active === 'settings' && <Settings props={props} update={update} />}
         </Suspense>

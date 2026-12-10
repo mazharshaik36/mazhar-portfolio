@@ -4,6 +4,7 @@ import { pipeline } from 'node:stream/promises';
 import { preview } from 'vite';
 import { analyticsHandler, dashboardShell } from '../server/analytics/http.ts';
 import { activity, fixtureConfig, id, memoryStore } from './analytics-fixtures.mjs';
+import { careerFixture } from './career-fixtures.mjs';
 import { browserHealth } from './observability-fixtures.mjs';
 
 const store = memoryStore({ loginLimit: 40 });
@@ -16,6 +17,7 @@ const handle = analyticsHandler({
   config: { ...fixtureConfig, enabled: false },
   store: () => store,
   health: health.admin,
+  career: careerFixture(),
   shell: async (expiresAt) =>
     dashboardShell(await readFile('dist/analytics-entry.html', 'utf8'), expiresAt),
 });

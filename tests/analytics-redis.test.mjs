@@ -19,6 +19,13 @@ import {
   tracesPerDay,
 } from '../server/observability/config.ts';
 import { dayMs } from '../shared/analytics.ts';
+import { redisCareerStore } from '../server/career/store.ts';
+import {
+  applicationInput,
+  updateApplication,
+  writeApplication,
+} from '../server/career/application.ts';
+import { applicationFields, careerFixture } from './career-fixtures.mjs';
 import { activity, id } from './analytics-fixtures.mjs';
 
 const exec = promisify(execFile);
@@ -160,6 +167,159 @@ test(
       )
     );
     assert.equal(Object.keys((await health.state(timestamp)).errors).length, 3);
+    await t.test(
+      'career Redis transactions preserve revisions, limits and linked record integrity',
+      async (t) => {
+        const prefix = '{isolated-career}:';
+        const traffic = { commands: 0, roundTrips: 0 };
+        const client = new Redis(
+          {
+            request: ({ body, path }) => {
+              traffic.roundTrips++;
+              traffic.commands += path?.[0] === 'pipeline' ? body.length : 1;
+              return path?.[0] === 'pipeline' ? Promise.all(body.map(command)) : command(body);
+            },
+          },
+          { enableAutoPipelining: false }
+        );
+        const career = redisCareerStore(client, prefix);
+        const context = (body, params = new URLSearchParams()) => ({
+          body,
+          params,
+          signal: new AbortController().signal,
+          now: timestamp,
+          store,
+          retentionDays: 90,
+        });
+        const fixture = careerFixture(career);
+        const write = (body) => fixture('career-write', context(body));
+        const first = id(5001);
+        const fields = applicationFields({ notes: 'isolated detail' });
+        const record = updateApplication(
+          applicationInput.parse(fields),
+          null,
+          first,
+          timestamp,
+          'Asia/Kolkata'
+        );
+        const results = await Promise.allSettled([
+          writeApplication(career, record, 0),
+          writeApplication(career, record, 0),
+        ]);
+        assert.equal(results.filter((result) => result.status === 'fulfilled').length, 1);
+        assert.equal((await career.read('applications', first)).notes, 'isolated detail');
+        assert.equal((await career.list('summaries'))[0].notes, undefined);
+        assert.deepEqual(
+          await career.counts(['summaries', 'assessmentIndex', 'reminders']),
+          [1, 0, 0]
+        );
+        assert.equal((await command(['TTL', prefix + 'applications'])).result, -1);
+        const second = { ...record, id: id(5002) };
+        assert.equal(
+          await career.commit({
+            checks: [],
+            changes: [{ bucket: 'applications', id: second.id, value: second }],
+            applicationCaps: { active: 1, archived: 1 },
+          }),
+          'capacity'
+        );
+        const start = { ...traffic };
+        const overview = await fixture(
+          'career-overview',
+          context(null, new URLSearchParams({ range: '30d' }))
+        );
+        assert.equal(overview.data.metrics.saved, 1);
+        t.diagnostic(
+          `Career Overview transport: ${traffic.roundTrips - start.roundTrips} trips, ${traffic.commands - start.commands} commands, plus existing session lookup`
+        );
+        const appBytes = (await command(['HSTRLEN', prefix + 'applications', first])).result;
+        const indexBytes = (await command(['HSTRLEN', prefix + 'summaries', first])).result;
+        t.diagnostic(
+          `Minimal synthetic record: ${appBytes} application bytes, ${indexBytes} summary bytes`
+        );
+
+        const draft = await write({
+          operation: 'generate',
+          title: 'Fixture backend match',
+          description:
+            'Required Node.js and TypeScript plus relational databases for backend product engineering.',
+          applicationId: first,
+          regenerate: false,
+        });
+        assert.equal(draft.data.assessment.result.method, 'Rule-based fallback');
+        const savedId = id(5003);
+        const saved = await write({
+          operation: 'save-assessment',
+          id: savedId,
+          draftId: draft.data.assessment.id,
+          hash: draft.data.assessment.hash,
+          title: 'Fixture backend match',
+        });
+        assert.equal(saved.data.id, savedId);
+        assert.equal(
+          (
+            await write({
+              operation: 'link-assessment',
+              id: first,
+              revision: 1,
+              assessmentId: savedId,
+            })
+          ).data.assessmentId,
+          savedId
+        );
+        assert.equal(
+          (await write({ operation: 'delete-assessment', id: savedId, revision: 1, confirm: true }))
+            .data.deleted,
+          true
+        );
+        const unlinked = await career.read('applications', first);
+        assert.equal(unlinked.assessmentId, null);
+        assert.equal(unlinked.revision, 3);
+        assert.deepEqual(unlinked.interviews, []);
+        assert.deepEqual((await career.read('summaries', first)).interviews, []);
+
+        const reminder = {
+          operation: 'reminder',
+          id: id(5004),
+          revision: 0,
+          fields: {
+            title: 'Isolated reminder',
+            applicationId: first,
+            dateOnly: false,
+            type: 'Application follow-up',
+            dueAt: new Date(timestamp + dayMs).toISOString(),
+            snoozedUntil: null,
+            completed: false,
+          },
+        };
+        const reminders = await Promise.all([
+          write(reminder),
+          write({ ...reminder, id: id(5005) }),
+        ]);
+        assert.equal(reminders.filter((row) => 'data' in row).length, 1);
+        assert.equal(reminders.filter((row) => row.status === 409).length, 1);
+        const due = await career.dueReminders(timestamp + dayMs + 1, true);
+        assert.equal(due.length, 1);
+        assert.equal(due[0].applicationId, first);
+        assert.equal(
+          (await write({ operation: 'archive', id: first, revision: 3, archived: true })).data
+            .revision,
+          4
+        );
+        assert.deepEqual(await career.dueReminders(timestamp + dayMs + 1, true), []);
+        assert.equal(
+          (await write({ operation: 'delete-application', id: first, revision: 4, confirm: true }))
+            .data.deleted,
+          true
+        );
+        assert.deepEqual(
+          await career.counts(['summaries', 'applications', 'reminders']),
+          [0, 0, 0]
+        );
+        assert.equal(await career.allow('ai', 1, 60), true);
+        assert.equal(await career.allow('ai', 1, 60), false);
+      }
+    );
     await t.test(
       'monitor reports drive real Redis history, incident evaluation, recovery and stale status',
       async (t) => {

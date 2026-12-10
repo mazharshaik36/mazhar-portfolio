@@ -1,3 +1,4 @@
+import { sendTelegram } from './telegram.ts';
 import { randomUUID } from 'node:crypto';
 import { formatIst } from '../../shared/analytics.ts';
 import { endpoints, serviceNames } from '../../shared/observability.ts';
@@ -453,34 +454,13 @@ export async function deliverAlerts(
     };
   });
   if (!claimed) return;
-  let delivered = false;
-  let reason: Alert['reason'] = 'provider';
-  try {
-    const response = await send(
-      'https://api.telegram.org/bot' + credentials.token + '/sendMessage',
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        redirect: 'error',
-        signal: AbortSignal.timeout(5000),
-        body: JSON.stringify({
-          chat_id: credentials.chat,
-          text: alertMessage(claimed.alert, claimed.incident),
-          disable_web_page_preview: true,
-        }),
-      }
-    );
-    if (response.ok) {
-      const result = (await response.json()) as { ok?: boolean };
-      delivered = result.ok === true;
-    } else {
-      if (response.status === 401 || response.status === 403) reason = 'configuration';
-      await response.body?.cancel();
-    }
-  } catch (error) {
-    if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError'))
-      reason = 'timeout';
-  }
+  const response = await sendTelegram(
+    credentials,
+    alertMessage(claimed.alert, claimed.incident),
+    send
+  );
+  const delivered = response === 'accepted';
+  const reason = response === 'configuration' || response === 'timeout' ? response : 'provider';
   await store.edit(now, (state) => {
     const current = state.alerts.find(
       (item) => item.id === claimed.alert.id && item.lease === lease

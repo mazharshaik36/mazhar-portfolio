@@ -13,6 +13,27 @@ const handle = analyticsHandler({
   config: analyticsConfig(process.env),
   store: connectStore,
   probe: (signal) => connectStore(signal, true),
+  async career(action, { params, body, now, signal, store, retentionDays }) {
+    const [{ careerRequest }, { connectCareer }] = await Promise.all([
+      import('../server/career/http.ts'),
+      import('../server/career/store.ts'),
+    ]);
+    const bounded = AbortSignal.any([signal, AbortSignal.timeout(16_000)]);
+    return careerRequest(
+      {
+        store: connectCareer(bounded),
+        analytics: store,
+        config: observation,
+        signal: bounded,
+        retentionDays,
+        provider: process.env.VERCEL_ENV === 'production',
+      },
+      action,
+      params,
+      body,
+      now
+    );
+  },
   health: adminHealth(observation, (signal) => connectObservability(observation, signal)),
   async shell(sessionMs) {
     entry ??= readFile(new URL('../dist/analytics-entry.html', import.meta.url), 'utf8').catch(

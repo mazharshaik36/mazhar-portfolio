@@ -59,7 +59,14 @@ async function run() {
       method: 'POST',
       redirect: 'error',
       signal: AbortSignal.timeout(25_000),
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + secret },
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer ' + secret,
+        'X-Portfolio-Monitor-Trigger':
+          process.env.GITHUB_ACTIONS === 'true' && process.env.GITHUB_EVENT_NAME === 'schedule'
+            ? 'schedule'
+            : 'manual',
+      },
       body: JSON.stringify({ checks: part }),
     });
     if (!response.ok || (await response.json()).accepted !== true)

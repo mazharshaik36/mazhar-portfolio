@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { activityPageSizes } from '../../../shared/analytics';
 import type { Summary } from '../../../shared/analytics';
 import { errorMessage, post, useReport } from '../client';
 import type { Preferences, SectionProps, VisitorsView } from '../client';
 import { Panel, SelectField, StateMessage } from '../ui';
+
+const CareerSettings = lazy(() => import('../career/Settings'));
 
 export default function Settings({
   props,
@@ -14,6 +16,7 @@ export default function Settings({
   update: (value: Partial<Preferences>) => void;
 }) {
   const [revision, setRevision] = useState(0);
+  const [career, setCareer] = useState(false);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const { data, error, loading } = useReport<
@@ -110,6 +113,16 @@ export default function Settings({
             Open the portfolio privacy disclosure <ArrowUpRight size={14} aria-hidden="true" />
           </a>
         </div>
+      </Panel>
+      <Panel title="Career Intelligence">
+        <button type="button" aria-expanded={career} onClick={() => setCareer((value) => !value)}>
+          {career ? 'Close career settings' : 'Open career settings'}
+        </button>
+        {career && (
+          <Suspense fallback={<StateMessage loading />}>
+            <CareerSettings revision={props.revision} />
+          </Suspense>
+        )}
       </Panel>
     </div>
   );
