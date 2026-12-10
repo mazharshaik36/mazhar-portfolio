@@ -152,24 +152,24 @@ function Topbar({ theme, onToggleTheme }: TopbarProps) {
                   <span>Professional opportunities &amp; inquiries</span>
                 </div>
 
-                <a href="tel:+919324532957" className="contact-method">
+                <a href="tel:+918686257708" className="contact-method">
                   <Phone size={17} aria-hidden="true" />
                   <span className="contact-method-copy">
                     <small>PHONE</small>
-                    <strong>+91 93245 32957</strong>
+                    <strong>+91 86862 57708</strong>
                   </span>
                   <ArrowUpRight size={13} aria-hidden="true" />
                 </a>
 
                 <a
-                  href="mailto:smazhar536@gmail.com"
+                  href="mailto:mazharshaik536@gmail.com"
                   className="contact-method"
                   data-analytics="email_clicked"
                 >
                   <Mail size={17} aria-hidden="true" />
                   <span className="contact-method-copy">
                     <small>EMAIL</small>
-                    <strong>smazhar536@gmail.com</strong>
+                    <strong>mazharshaik536@gmail.com</strong>
                   </span>
                   <ArrowUpRight size={13} aria-hidden="true" />
                 </a>
