@@ -41,7 +41,9 @@ export function browserHealth(at) {
       bins: bucketFor(12, 1),
     },
   };
+  current.careerEnabled = false;
   const store = {
+    careerAiUsed: async () => 3,
     buckets: async (start, end) => {
       const time = Math.floor((at - 5000) / hourMs) * hourMs;
       return time >= Math.floor(start / hourMs) * hourMs && time < end ? [{ at: time, cells }] : [];

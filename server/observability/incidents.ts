@@ -1,3 +1,4 @@
+import type { MonitorReceipt } from '../../shared/operations.ts';
 import { sendTelegram } from './telegram.ts';
 import { randomUUID } from 'node:crypto';
 import { formatIst } from '../../shared/analytics.ts';
@@ -314,14 +315,19 @@ export function applySignals(state: State, signals: Signal[], config: ObserveCon
   }
 }
 
-export async function evaluateIncidents(store: ObserveStore, config: ObserveConfig, now: number) {
+export async function evaluateIncidents(
+  store: ObserveStore,
+  config: ObserveConfig,
+  now: number,
+  receipt?: MonitorReceipt
+) {
   const end = Math.floor(now / hourMs) * hourMs;
   const [buckets, checks] = await Promise.all([
     store.buckets(end - 2 * hourMs, end),
     store.checks(now - 3 * hourMs, now + 1),
   ]);
   const signals = evaluateSignals(buckets, checks, config, now);
-  await store.edit(now, (state) => {
+  return store.edit(now, (state) => {
     const errors = errorGroups(flatten(buckets), state);
     for (const signal of signals) {
       const match = errors.find(
@@ -333,6 +339,40 @@ export async function evaluateIncidents(store: ObserveStore, config: ObserveConf
       }
     }
     applySignals(state, signals, config, now);
+    const monitor = state.monitor;
+    const marker = receipt?.event === 'schedule' ? monitor?.scheduled : monitor?.manual;
+    const duplicate = Boolean(
+      receipt && marker && marker.slot >= receipt.slot && marker.provider === receipt.provider
+    );
+    if (
+      receipt &&
+      (!marker ||
+        marker.slot < receipt.slot ||
+        (marker.provider !== receipt.provider && marker.evaluatedAt < now))
+    ) {
+      state.monitor = {
+        ...monitor,
+        [receipt.event === 'schedule' ? 'scheduled' : 'manual']: receipt,
+        ...(receipt.healthy
+          ? {
+              lastSuccess: Math.max(monitor?.lastSuccess ?? 0, receipt.observedAt),
+              ...(receipt.event === 'manual' &&
+              receipt.evaluatedAt >= (monitor?.lastManualSuccess?.evaluatedAt ?? 0)
+                ? { lastManualSuccess: receipt }
+                : {}),
+            }
+          : {}),
+        evaluatedAt: Math.max(monitor?.evaluatedAt ?? 0, now),
+      };
+    }
+    return {
+      careerEnabled: state.careerEnabled ?? null,
+      alertsDue: state.alerts.some(
+        (item) => ['pending', 'sending'].includes(item.status) && item.nextAt <= now
+      ),
+      duplicate,
+      revision: state.revision + 1,
+    };
   });
 }
 

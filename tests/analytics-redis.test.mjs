@@ -10,6 +10,8 @@ import { Redis } from '@upstash/redis';
 import { createStore } from '../server/analytics/store.ts';
 import { randomUUID } from 'node:crypto';
 import { createObservabilityStore } from '../server/observability/store.ts';
+import { deliverAlerts, evaluateIncidents } from '../server/observability/incidents.ts';
+import { defaultSettings } from '../shared/career.ts';
 import { publicHealth } from '../server/observability/http.ts';
 import { healthReport } from '../server/observability/report.ts';
 import {
@@ -321,6 +323,172 @@ test(
       }
     );
     await t.test(
+      'monitor batching, scheduler receipts, and disabled eligibility use bounded Redis operations',
+      async (t) => {
+        const config = observabilityConfig({
+          OBSERVABILITY_MONITOR_SECRET: randomUUID().replaceAll('-', '').repeat(2),
+          OBSERVABILITY_ALERTS_ENABLED: 'true',
+          TELEGRAM_BOT_TOKEN: '123456:' + 'fixtureBotToken'.repeat(2),
+          TELEGRAM_CHAT_ID: '123456',
+        });
+        const traffic = { calls: 0, commands: 0 };
+        const makeClient = (automaticDeserialization) =>
+          new Redis(
+            {
+              request: ({ body, path }) => {
+                traffic.calls++;
+                traffic.commands += path?.[0] === 'pipeline' ? body.length : 1;
+                return path?.[0] === 'pipeline' ? Promise.all(body.map(command)) : command(body);
+              },
+            },
+            { automaticDeserialization, enableAutoPipelining: true }
+          );
+        const prefix = '{reliability-career}:';
+        const career = redisCareerStore(makeClient(true), prefix);
+        const baseline = createObservabilityStore(
+          makeClient(false),
+          config,
+          'baseline-monitor',
+          prefix
+        );
+        const optimized = createObservabilityStore(
+          makeClient(false),
+          config,
+          'optimized-monitor',
+          prefix
+        );
+        const start = Date.UTC(2026, 11, 10, 12, 2, 0);
+        const now = start + 2000;
+        for (const target of [baseline, optimized]) {
+          for (const offset of [1, 2])
+            await target.record({ ...trace(offset), at: start - offset * hourMs }, false, null);
+        }
+        const checks = ['frontend', 'public-health'].map((target) => ({
+          target,
+          at: start,
+          ok: true,
+          duration: 10,
+        }));
+        const reset = () => {
+          traffic.calls = 0;
+          traffic.commands = 0;
+        };
+        reset();
+        await Promise.all(checks.map((item) => baseline.check(item)));
+        await evaluateIncidents(baseline, config, now);
+        await deliverAlerts(baseline, config, now, () => assert.fail('Empty operational queue'));
+        await career.read('settings', 'owner');
+        const before = { ...traffic };
+        assert.equal(await career.initializeEligibility(), false);
+        const passed = [];
+        const handler = publicHealth(
+          config,
+          () => optimized,
+          () => now,
+          (...args) => passed.push(args)
+        );
+        const report = (event, provider, id, at = start) =>
+          handler(
+            new Request('https://fixture.test/api/health?action=report', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: 'Bearer ' + config.checksSecret,
+                'X-Portfolio-Monitor-Provider': provider,
+                'X-Portfolio-Monitor-Trigger': event,
+                'X-Portfolio-Monitor-Run': id,
+              },
+              body: JSON.stringify({ checks: checks.map((check) => ({ ...check, at })) }),
+            })
+          );
+        reset();
+        const first = await (await report('schedule', 'github', '100.1')).json();
+        const after = { ...traffic };
+        assert.equal(first.receipt.event, 'schedule');
+        assert.equal(first.receipt.id, '100.1');
+        assert.equal(first.inserted, 2);
+        assert.equal(first.evaluationRevision, 1);
+        assert.equal(passed.length, 0);
+        assert.equal(before.commands - after.commands, 4);
+        assert.ok(after.calls < before.calls);
+        t.diagnostic(
+          `Disabled, empty-queue report with two retained metric hours: ${before.commands}/${before.calls} → ${after.commands}/${after.calls} client commands/transport calls`
+        );
+        const repeated = await (await report('schedule', 'github', '100.1')).json();
+        assert.equal(repeated.inserted, 0);
+        assert.equal(repeated.duplicate, true);
+        assert.equal((await optimized.state(now)).monitor.scheduled.evaluatedAt, now);
+        assert.equal((await report('schedule', 'cloudflare', String(start))).status, 409);
+
+        // Opt-in and opt-out update the gate observed by the same incident-state MGET.
+        const changeSettings = (enabled, revision) =>
+          career.commit({
+            settingsAt: now,
+            checks: [{ bucket: 'settings', id: 'owner', revision }],
+            changes: [
+              {
+                bucket: 'settings',
+                id: 'owner',
+                value: { ...defaultSettings, enabled, revision: revision + 1 },
+              },
+            ],
+          });
+        assert.equal(await changeSettings(true, 0), 'ok');
+        assert.equal((await optimized.state(now)).careerEnabled, true);
+        const manual = await (await report('manual', 'github', '100.2')).json();
+        assert.equal(manual.receipt.event, 'manual');
+        assert.equal((await optimized.state(now)).monitor.lastManualSuccess.id, '100.2');
+        assert.deepEqual(passed, [['manual', now, true]]);
+        await career.commit({
+          checks: [],
+          changes: [
+            {
+              bucket: 'delivery',
+              id: 'state',
+              value: { revision: 1, entries: [{ leaseAt: now }] },
+            },
+          ],
+        });
+        assert.equal(await changeSettings(false, 1), 'busy');
+        await career.commit({ checks: [], changes: [{ bucket: 'delivery', id: 'state' }] });
+        assert.equal(await changeSettings(false, 1), 'ok');
+        assert.equal((await optimized.state(now)).careerEnabled, false);
+        assert.equal((await career.read('settings', 'owner')).enabled, false);
+
+        await command([
+          'HSET',
+          '{legacy-career}:settings',
+          'owner',
+          JSON.stringify({ ...defaultSettings, enabled: true, revision: 4 }),
+        ]);
+        assert.equal(
+          await redisCareerStore(makeClient(true), '{legacy-career}:').initializeEligibility(),
+          true
+        );
+        const fallback = publicHealth(
+          { ...config, scheduler: 'cloudflare' },
+          () => optimized,
+          () => now
+        );
+        const run = () =>
+          fallback(
+            new Request('https://fixture.test/api/health?action=report', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: 'Bearer ' + config.checksSecret,
+                'X-Portfolio-Monitor-Provider': 'cloudflare',
+                'X-Portfolio-Monitor-Trigger': 'schedule',
+                'X-Portfolio-Monitor-Run': String(start),
+              },
+              body: JSON.stringify({ checks }),
+            })
+          );
+        const contested = await Promise.all([run(), run()]);
+        assert.deepEqual(contested.map((response) => response.status).sort(), [200, 409]);
+      }
+    );
+    await t.test(
       'monitor reports drive real Redis history, incident evaluation, recovery and stale status',
       async (t) => {
         const monitorConfig = observabilityConfig({
@@ -375,7 +543,9 @@ test(
         for (let index = 0; index < 3; index++) {
           const at = first + index * checkInterval;
           clock = at + 1000;
-          assert.deepEqual(await (await report(at, false)).json(), { accepted: true });
+          const accepted = await (await report(at, false)).json();
+          assert.equal(accepted.accepted, true);
+          assert.equal(accepted.inserted, 2);
         }
         assert.equal((await report(clock - 1000, true)).status, 200);
         const open = await operational.state(clock);

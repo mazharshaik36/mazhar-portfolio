@@ -223,6 +223,8 @@ export class CareerError extends Error {
 
 export function checkWrite(result: TransactionResult) {
   if (result === 'ok') return;
+  if (result === 'busy')
+    throw new CareerError(409, 'A Career delivery has already started. Retry after it finishes.');
   if (result === 'missing')
     throw new CareerError(
       409,

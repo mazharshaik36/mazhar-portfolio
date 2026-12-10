@@ -269,6 +269,7 @@ async function mutate(
       const settings = { ...input.fields, revision: input.revision + 1 };
       checkWrite(
         await store.commit({
+          settingsAt: now,
           checks: [{ bucket: 'settings', id: 'owner', revision: input.revision }],
           changes: [{ bucket: 'settings', id: 'owner', value: settings }],
         })

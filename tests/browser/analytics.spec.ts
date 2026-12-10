@@ -761,3 +761,32 @@ test('campaign editor keeps private text out of public URLs and supports export,
   await confirm.getByRole('button', { name: 'Delete campaign' }).click();
   await expect(campaign).toBeHidden();
 });
+
+test('warm navigation refreshes a report whose server snapshot has aged out', async ({ page }) => {
+  let reports = 0;
+  await page.route('**/api/analytics?*', async (route) => {
+    if (new URL(route.request().url()).searchParams.get('action') !== 'report') {
+      await route.continue();
+      return;
+    }
+    reports++;
+    if (reports !== 1) {
+      await route.continue();
+      return;
+    }
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: { ...(await response.json()), updatedAt: Date.now() - 31_000 },
+    });
+  });
+  await signIntoWorkspace(page);
+  await expect(page.locator('.intelligence-kpi')).toHaveCount(6);
+  expect(reports).toBe(1);
+  await goToWorkspace(page, 'Traffic Sources');
+  await expect(page.getByRole('heading', { name: 'Source comparison' })).toBeVisible();
+  expect(reports).toBe(2);
+  await goToWorkspace(page, 'Overview');
+  await expect(page.locator('.intelligence-kpi')).toHaveCount(6);
+  expect(reports).toBe(2);
+});

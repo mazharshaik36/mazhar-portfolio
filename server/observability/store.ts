@@ -1,4 +1,7 @@
 import { Redis } from '@upstash/redis';
+import { careerEligibilitySuffix, careerRedisPrefix } from '../../shared/operations.ts';
+import type { DeliveryLog } from '../../shared/career.ts';
+import type { MonitorHistory } from '../../shared/operations.ts';
 import { dayMs } from '../../shared/analytics.ts';
 import type {
   Alert,
@@ -40,6 +43,8 @@ export type State = {
   errors: Record<string, ErrorDisposition>;
   alerts: (Alert & { lease?: string })[];
   settings: AlertSettings;
+  monitor?: MonitorHistory;
+  careerEnabled?: boolean | null;
 };
 
 const updateService = `
@@ -131,18 +136,28 @@ end
 return 1
 `;
 
-const check =
+const recordChecks =
   updateService +
   `
-local inserted = redis.call('HSETNX', KEYS[1], ARGV[1], ARGV[2])
-if inserted == 1 then
-  redis.call('EXPIREAT', KEYS[1], ARGV[3])
-  local item = cjson.decode(ARGV[2])
-  updateService(KEYS[2], item.target, item.at, item.duration,
-    item.ok and 'success' or 'failure', item.ok and 'none' or 'upstream', tonumber(ARGV[5]))
-  redis.call('EXPIRE', KEYS[2], ARGV[4])
+if ARGV[4] == '1' then
+  if not redis.call('SET', KEYS[#KEYS], 'active', 'NX', 'EX', 30) then return false end
 end
-return inserted
+local output = {}
+for _, entry in ipairs(cjson.decode(ARGV[1])) do
+  local inserted = redis.call('HSETNX', KEYS[entry.key], entry.field, entry.json)
+  local encoded = entry.json
+  if inserted == 1 then
+    redis.call('EXPIREAT', KEYS[entry.key], entry.expires)
+    local item = cjson.decode(encoded)
+    updateService(KEYS[1], item.target, item.at, item.duration,
+      item.ok and 'success' or 'failure', item.ok and 'none' or 'upstream', tonumber(ARGV[3]))
+    redis.call('EXPIRE', KEYS[1], ARGV[2])
+  else
+    encoded = redis.call('HGET', KEYS[entry.key], entry.field)
+  end
+  output[#output+1] = {inserted, encoded}
+end
+return output
 `;
 
 const stateSwap = `
@@ -213,7 +228,8 @@ export function compactState(state: State, config: ObserveConfig, now: number) {
 export function createObservabilityStore(
   redis: Redis,
   config: ObserveConfig,
-  prefix = 'portfolio-observability-v1'
+  prefix = 'portfolio-observability-v1',
+  careerPrefix = careerRedisPrefix
 ) {
   const key = (suffix: string) => prefix + ':' + suffix;
   const serviceKey = key('service-health');
@@ -227,20 +243,58 @@ export function createObservabilityStore(
   const metricSeconds = (config.metricDays + 1) * 86_400;
   const index = key('metric-index');
   async function state(now: number) {
-    const [revision, incidents, errors, alerts, settings] = await redis.mget<unknown[]>(
-      ...stateKeys
+    const [revision, incidents, errors, alerts, settings, career] = await redis.mget<unknown[]>(
+      ...stateKeys,
+      careerPrefix + careerEligibilitySuffix
     );
+    const saved: AlertSettings & { monitor?: MonitorHistory } =
+      decoded<AlertSettings & { monitor?: MonitorHistory }>(settings) ?? config.defaults;
     return compactState(
       {
         revision: Number(revision ?? 0),
         incidents: decoded<Incident[]>(incidents) ?? [],
         errors: decoded<Record<string, ErrorDisposition>>(errors) ?? {},
         alerts: decoded<State['alerts']>(alerts) ?? [],
-        settings: decoded<AlertSettings>(settings) ?? config.defaults,
+        settings: {
+          minimumSeverity: saved.minimumSeverity,
+          cooldownMinutes: saved.cooldownMinutes,
+        },
+        monitor: saved.monitor,
+        careerEnabled: career == null ? null : String(career) === '1',
       },
       config,
       now
     );
+  }
+  async function checkBatch(items: ExternalCheck[], exclusive = false) {
+    const days = new Map<number, number>();
+    const keys = [serviceKey];
+    const entries = items.map((item) => {
+      const day = Math.floor(item.at / dayMs);
+      if (!days.has(day)) {
+        keys.push(key('checks:' + day));
+        days.set(day, keys.length);
+      }
+      return {
+        key: days.get(day),
+        field: item.target + ':' + Math.floor(item.at / checkInterval),
+        json: JSON.stringify(item),
+        expires: (day + 1 + config.metricDays) * 86_400,
+      };
+    });
+    if (exclusive) keys.push(key('fallback-report-lock'));
+    const result = await redis.eval<unknown[], [number, unknown][] | null>(recordChecks, keys, [
+      JSON.stringify(entries),
+      metricSeconds,
+      checkInterval,
+      exclusive ? '1' : '0',
+    ]);
+    return result
+      ? result.map(([inserted, check]) => ({
+          inserted: inserted === 1,
+          check: decoded<ExternalCheck>(check),
+        }))
+      : null;
   }
   return {
     async record(trace: Trace, sampled: boolean, metadata = deploymentInfo(trace.at)) {
@@ -348,21 +402,21 @@ export function createObservabilityStore(
       const values = await redis.hgetall<Record<string, unknown>>(serviceKey);
       return hashCells<ServiceObservation>(values) as Partial<Record<Service, ServiceObservation>>;
     },
+    checkBatch,
     async check(item: ExternalCheck) {
-      const day = Math.floor(item.at / dayMs);
-      return (
-        (await redis.eval<unknown[], number>(
-          check,
-          [key('checks:' + day), serviceKey],
-          [
-            item.target + ':' + Math.floor(item.at / checkInterval),
-            JSON.stringify(item),
-            (day + 1 + config.metricDays) * 86_400,
-            metricSeconds,
-            checkInterval,
-          ]
-        )) === 1
-      );
+      return (await checkBatch([item]))[0].inserted;
+    },
+    async careerDeliveryUsage(now: number) {
+      const value = await redis.hget(careerPrefix + 'delivery', 'state');
+      const log = decoded<DeliveryLog | null>(value);
+      const updatedAt = Math.max(log?.lastScheduledAt ?? 0, log?.lastManualAt ?? 0);
+      return {
+        attempts: log?.attempts.filter((at) => at >= now - 2 * dayMs).length ?? 0,
+        processingAt: updatedAt || null,
+      };
+    },
+    async careerAiUsed() {
+      return Number((await redis.get(careerPrefix + 'rate:ai')) ?? 0);
     },
     async checks(start: number, end: number) {
       const batch = redis.pipeline();
@@ -405,7 +459,7 @@ export function createObservabilityStore(
           JSON.stringify(previous.incidents),
           JSON.stringify(previous.errors),
           JSON.stringify(previous.alerts),
-          JSON.stringify(previous.settings),
+          JSON.stringify({ ...previous.settings, monitor: previous.monitor }),
           (config.incidentDays + 1) * 86_400,
           metricSeconds,
           (config.alertDays + 1) * 86_400,

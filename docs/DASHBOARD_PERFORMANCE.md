@@ -140,3 +140,49 @@ The same fresh-context fixture navigation used MutationObserver timestamps from 
 | Follow-up queue empty state      | Not available |        312.1 |       312.3 |                 402.8 |                  6 |
 
 Authenticated production render duration, live provider quotas and account-wide resource use were **NOT MEASURED**. Review [Career Intelligence](CAREER_INTELLIGENCE.md) for storage bounds, measured fixture costs and optional notification consumption.
+
+## Portfolio Intelligence 4.1
+
+The 4.1 comparison uses the 4.0 Vite preview, local admin sign-in and 248-event fixture methodology. Six new Chrome contexts per device recorded the shell and first KPI DOM mutations. Simulated mobile networking used 80 ms latency, 200,000 B/s downstream and 100,000 B/s upstream.
+
+| Dashboard measurement                                          |     4.0 |     4.1 |    Difference | Samples per version |
+| -------------------------------------------------------------- | ------: | ------: | ------------: | ------------------: |
+| Desktop shell (ms)                                             |   307.0 |   331.0 | +24.0 (+7.8%) |                   6 |
+| Desktop first Overview KPIs (ms)                               |   328.9 |   354.6 | +25.7 (+7.8%) |                   6 |
+| Desktop warm return to Overview (ms)                           |    19.4 |    17.7 |  -1.8 (-9.0%) |                   6 |
+| Tablet shell (ms)                                              |   307.5 |   325.9 | +18.4 (+6.0%) |                   6 |
+| Tablet first Overview KPIs (ms)                                |   328.2 |   349.4 | +21.1 (+6.4%) |                   6 |
+| Tablet warm return to Overview (ms)                            |    17.9 |    18.5 |  +0.6 (+3.1%) |                   6 |
+| Throttled mobile shell (ms)                                    |   847.0 |   847.2 |  +0.2 (+0.0%) |                   6 |
+| Throttled mobile first Overview KPIs (ms)                      | 1,032.3 | 1,014.1 | -18.2 (-1.8%) |                   6 |
+| Throttled mobile warm return to Overview (ms)                  |    19.1 |    19.2 |  +0.1 (+0.5%) |                   6 |
+| Compressed startup JavaScript (B)                              |  89,204 |  89,198 |    −6 (<0.1%) |                  18 |
+| Initial report requests                                        |       1 |       1 |             0 |                  18 |
+| Initial Career chunks, Career API requests and Gemini requests |       0 |       0 |             0 |                  18 |
+
+The desktop first-KPI range was 308.3–358.3 ms in 4.0 and 324.2–763.0 ms in the 4.1 run. Six additional alternating desktop samples per build measured 327.6 ms for 4.0 and 348.4 ms for 4.1, with overlapping ranges of 321.1–427.6 ms and 327.0–369.7 ms. The private startup used the same modules and report query. In the paired test the median report transport was 1.8 ms for each build, while shell medians were 306.5 ms and 323.3 ms. These local runs registered a desktop slowdown without establishing a code-path regression. The primary throttled-mobile ranges were 1,021.7–1,060.3 ms and 998.3–1,038.2 ms.
+
+One report served the entire Overview → Traffic Sources → Overview sequence in all 18 age-instrumented 4.1 samples and all 12 paired desktop samples. The older isolated extra request was not reproduced under the normal fixture sequence. A targeted browser check deliberately supplies an aged server snapshot and verifies exactly one refresh, followed by cache reuse. Existing navigation, filter-race, expiry, sign-out and auto-refresh tests passed without changing browser cache policies.
+
+### Public startup and Career views
+
+Alternating 4.0 and 4.1 public samples in new Chrome contexts used the same gzip server. Both public HTML and startup assets matched the 4.0 archive. Initial JavaScript remains 133,349 B.
+
+| Public first render   |   4.0 |   4.1 |   Difference | Samples per version |
+| --------------------- | ----: | ----: | -----------: | ------------------: |
+| Desktop (ms)          |  75.4 |  76.4 | +1.0 (+1.3%) |                   6 |
+| Throttled mobile (ms) | 991.7 | 993.0 | +1.3 (+0.1%) |                   6 |
+
+Each 4.1 Career navigation sample measured the first rendered result with an empty Career dataset and made one read per cold view. All 18 samples reused the cached Career Overview and issued zero writes or Gemini requests when opening Job Match AI.
+
+| Career view (ms)       | Desktop 4.0 → 4.1 | Tablet 4.0 → 4.1 | Throttled mobile 4.0 → 4.1 | Samples per device/version |
+| ---------------------- | ----------------: | ---------------: | -------------------------: | -------------------------: |
+| Career Overview        |     316.8 → 318.6 |    316.7 → 316.8 |              407.5 → 404.8 |                          6 |
+| Applications           |     318.6 → 320.6 |    320.0 → 318.2 |              418.3 → 408.7 |                          6 |
+| Cached Career Overview |         2.2 → 2.7 |        2.2 → 2.0 |                  3.8 → 4.1 |                          6 |
+| Job Match AI history   |     314.5 → 314.3 |    312.7 → 312.6 |              399.0 → 397.6 |                          6 |
+| Follow-up queue        |     312.1 → 311.6 |    312.3 → 311.0 |              402.8 → 401.2 |                          6 |
+
+### API and Redis
+
+Across the same two data volumes, three date ranges and six samples per range, all 36 cold reports used 94 Redis commands and 11 transport calls. All 36 warm reports used two commands and two trips. All 12 cold and warm report comparisons matched byte-for-byte. The isolated Career Overview measurement stays at four Career commands plus the session lookup. The optimized external report reduced the empty-queue fixture from 11/10 to 7/6 client commands/transport calls. Resource Budget and scheduler data remain in the lazy System Health views. Authenticated production timings and provider-wide usage were **NOT MEASURED**. [Operational reliability and resource savings](OPERATIONAL_RELIABILITY.md)

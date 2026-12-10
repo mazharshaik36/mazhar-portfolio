@@ -6,7 +6,9 @@ import type { AlertReport, ErrorCategory, UsageReport } from '../../shared/obser
 import { paginate } from '../analytics/intelligence.ts';
 import { readBody } from '../analytics/input.ts';
 import { csvCell } from '../analytics/report.ts';
-import { hourMs } from './config.ts';
+import type { MonitorReceipt } from '../../shared/operations.ts';
+import { monitorExecution, resourceBudget, schedulerStatus } from './operations.ts';
+import { checkInterval, hourMs } from './config.ts';
 import type { ObserveConfig } from './config.ts';
 import {
   deliverAlerts,
@@ -109,6 +111,7 @@ const checksSchema = z.strictObject({
         duration: z.number().int().min(0).max(20_000),
       })
     )
+    .min(1)
     .max(24),
 });
 
@@ -296,14 +299,16 @@ export function adminHealth(config: ObserveConfig, connect: (signal: AbortSignal
           });
         }
         case 'resources': {
-          const [buckets, traces, checks] = await Promise.all([
+          const [buckets, traces, checks, state, aiUsed] = await Promise.all([
             store.buckets(start, end),
             store.traces(traceStart, now + 1),
             store.checks(start, now + 1),
+            store.state(now),
+            store.careerAiUsed(),
           ]);
           const rows = flatten(buckets);
           const dependency = dependencyStats(rows).filter(
-            (item) => item.operation !== 'cache-lookup'
+            (item) => item.operation !== 'cache-lookup' && item.operation !== 'career-cache-lookup'
           );
           const metrics = period(rows, start, now);
           const gemini = dependency.filter((item) => item.service === 'gemini');
@@ -311,6 +316,7 @@ export function adminHealth(config: ObserveConfig, connect: (signal: AbortSignal
             gemini.some((item) => item[name] !== null)
               ? gemini.reduce((sum, item) => sum + (item[name] ?? 0), 0)
               : null;
+          const careerDelivery = state.careerEnabled ? await store.careerDeliveryUsage(now) : null;
           const result: UsageReport = {
             updatedAt: now,
             requests: metrics.duration.count,
@@ -325,11 +331,42 @@ export function adminHealth(config: ObserveConfig, connect: (signal: AbortSignal
             checks: checks.length,
             traceDays: config.traceDays,
             metricDays: config.metricDays,
+            scheduler: schedulerStatus(config, state.monitor, state.careerEnabled, checks, now),
+            careerProcessingAt: careerDelivery?.processingAt ?? null,
+            budget: resourceBudget({
+              requests: metrics.duration.count,
+              redis: dependency
+                .filter((item) => item.service === 'redis')
+                .reduce((sum, item) => sum + item.duration.count, 0),
+              gemini: gemini.reduce((sum, item) => sum + item.duration.count, 0),
+              meanMs: metrics.duration.average,
+              geminiHits: rows.reduce(
+                (sum, [key, cell]) =>
+                  sum +
+                  (key.startsWith('d|analytics-admin|redis|career-cache-lookup|') &&
+                  key.endsWith('|hit')
+                    ? cell.count
+                    : 0),
+                0
+              ),
+              quotaFailures: rows.reduce((sum, [key, cell]) => {
+                const [type, , service, , , error] = key.split('|');
+                return (
+                  sum + (type === 'd' && service === 'gemini' && error === 'quota' ? cell.count : 0)
+                );
+              }, 0),
+              careerAiUsed: aiUsed,
+              opTelegramAttempts: state.alerts.reduce((sum, alert) => sum + alert.attempts, 0),
+              checks: checks.length,
+              careerEnabled: state.careerEnabled,
+              careerAttempts: careerDelivery?.attempts ?? null,
+              careerProcessingAt: careerDelivery?.processingAt ?? null,
+            }),
           };
           return reply(result);
         }
         case 'alerting': {
-          const { settings, alerts } = await store.state(now);
+          const { settings, alerts, monitor, careerEnabled } = await store.state(now);
           const records = alerts
             .filter((item) => item.at <= snapshot)
             .map((item) => {
@@ -338,11 +375,17 @@ export function adminHealth(config: ObserveConfig, connect: (signal: AbortSignal
               return alert;
             })
             .sort((a, b) => b.at - a.at || a.id.localeCompare(b.id));
+          const scheduler = schedulerStatus(config, monitor, careerEnabled, [], now);
           const result: AlertReport = {
             updatedAt: now,
             configured: Boolean(config.telegram),
             enabled: Boolean(config.telegram && config.alertsEnabled),
             schedulerConfigured: Boolean(config.checksSecret),
+            scheduler: {
+              provider: scheduler.provider,
+              scheduled: scheduler.scheduled,
+              career: scheduler.career,
+            },
             settings,
             lastDelivered: records.reduce<number | null>(
               (last, item) => (item.deliveredAt ? Math.max(last ?? 0, item.deliveredAt) : last),
@@ -370,7 +413,7 @@ export function publicHealth(
   config: ObserveConfig,
   connect: (signal: AbortSignal) => ObserveStore,
   clock = Date.now,
-  afterReport?: (trigger: 'schedule' | 'manual', now: number) => void
+  afterReport?: (trigger: 'schedule' | 'manual', now: number, eligibility: boolean | null) => void
 ) {
   return async (request: Request) => {
     const action = new URL(request.url).searchParams.get('action');
@@ -387,17 +430,46 @@ export function publicHealth(
       data.data.checks.some((item) => item.at > now + 5000 || item.at < now - 2 * dayMs)
     )
       return error('Invalid monitor report.', 400);
+    const execution = monitorExecution(request.headers);
+    const declaredSchedule = request.headers.get('x-portfolio-monitor-trigger') === 'schedule';
+    if (declaredSchedule && (execution?.provider ?? 'github') !== config.scheduler)
+      return error('This scheduler is inactive.', 409);
     try {
       const store = connect(AbortSignal.any([request.signal, AbortSignal.timeout(18_000)]));
-      await Promise.all(data.data.checks.map((item) => store.check(item)));
-      await evaluateIncidents(store, config, now);
-      await deliverAlerts(store, config, now);
-      if (data.data.checks.some((check) => check.at >= now - 5 * 60_000)) {
-        const trigger =
-          request.headers.get('x-portfolio-monitor-trigger') === 'schedule' ? 'schedule' : 'manual';
-        afterReport?.(trigger, now);
-      }
-      return reply({ accepted: true });
+      const recorded = await store.checkBatch(
+        data.data.checks,
+        declaredSchedule && config.scheduler === 'cloudflare'
+      );
+      if (!recorded) return error('A fallback monitor report is already in progress.', 409);
+      const newest = Math.max(...recorded.map(({ check }) => check.at));
+      const slot = Math.floor(newest / checkInterval);
+      const paired = recorded.filter(({ check }) => Math.floor(check.at / checkInterval) === slot);
+      const complete = new Set(paired.map(({ check }) => check.target)).size === 2;
+      const fresh = newest >= now - checkInterval;
+      const receipt: MonitorReceipt | undefined =
+        execution && complete && fresh
+          ? {
+              ...execution,
+              slot,
+              evaluatedAt: now,
+              observedAt: newest,
+              checks: 2,
+              healthy: paired.every(({ check }) => check.ok),
+            }
+          : undefined;
+      const evaluated = await evaluateIncidents(store, config, now, receipt);
+      if (evaluated.alertsDue) await deliverAlerts(store, config, now);
+      if (receipt && !evaluated.duplicate && evaluated.careerEnabled !== false)
+        afterReport?.(receipt.event, now, evaluated.careerEnabled);
+      return reply({
+        accepted: true,
+        inserted: recorded.filter((item) => item.inserted).length,
+        ...(receipt && {
+          receipt,
+          duplicate: evaluated.duplicate,
+          evaluationRevision: evaluated.revision,
+        }),
+      });
     } catch {
       return error('Monitor report temporarily unavailable.', 503);
     }

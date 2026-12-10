@@ -99,6 +99,12 @@ test('System Health uses protected measured data and paginates expandable traces
   ).toBeVisible();
   await tabs.getByRole('link', { name: 'Resource Usage' }).click();
   await expect(page.getByRole('heading', { name: 'Application-observed usage' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Resource Budget' })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Career Gemini budget/ })).toContainText('Critical');
+  await expect(page.getByRole('row', { name: /Career Gemini budget/ })).toContainText(
+    '0 remaining'
+  );
+  await expect(page.getByRole('region', { name: 'Monitor coverage' })).toContainText('Unverified');
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Storage and provider usage' })).toBeVisible();
   await tabs.getByRole('link', { name: 'Dependencies' }).click();

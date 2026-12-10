@@ -1,3 +1,4 @@
+import type { BudgetRow, SchedulerStatus } from './operations.ts';
 export const healthTabs = [
   ['overview', 'Health Overview'],
   ['performance', 'API Performance'],
@@ -64,7 +65,8 @@ export type Operation =
   | 'gemini-stream'
   | 'gemini-generate'
   | 'gemini-embed'
-  | 'cache-lookup';
+  | 'cache-lookup'
+  | 'career-cache-lookup';
 export type Span = {
   id: string;
   parent: string;
@@ -293,12 +295,16 @@ export type UsageReport = {
   checks: number;
   traceDays: number;
   metricDays: number;
+  budget?: BudgetRow[];
+  careerProcessingAt?: number | null;
+  scheduler?: SchedulerStatus;
 };
 export type AlertReport = HealthPage<Alert> & {
   updatedAt: number;
   configured: boolean;
   enabled: boolean;
   schedulerConfigured: boolean;
+  scheduler?: Pick<SchedulerStatus, 'provider' | 'scheduled' | 'career'>;
   settings: AlertSettings;
   lastDelivered: number | null;
 };

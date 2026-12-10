@@ -9,19 +9,20 @@ export default {
     config,
     (signal) => connectObservability(config, signal),
     Date.now,
-    (trigger, now) => {
+    (trigger, now, eligibility) => {
       if (!config.enabled || !config.telegram) return;
       waitUntil(
         (async () => {
-          const [{ processCareerNotifications }, { connectCareer }, { analyticsConfig }] =
-            await Promise.all([
-              import('../server/career/notifications.ts'),
-              import('../server/career/store.ts'),
-              import('../server/analytics/http.ts'),
-            ]);
+          const { connectCareer } = await import('../server/career/store.ts');
           const signal = AbortSignal.timeout(10_000);
+          const store = connectCareer(signal);
+          if (eligibility === null && !(await store.initializeEligibility())) return;
+          const [{ processCareerNotifications }, { analyticsConfig }] = await Promise.all([
+            import('../server/career/notifications.ts'),
+            import('../server/analytics/http.ts'),
+          ]);
           await processCareerNotifications(
-            connectCareer(signal),
+            store,
             config,
             trigger,
             now,

@@ -1,3 +1,5 @@
+import { careerAiDailyLimit } from '../../shared/operations.ts';
+import { cacheSample } from '../observability/instrument.ts';
 import { createHash } from 'node:crypto';
 import { Ratelimit } from '@upstash/ratelimit';
 import { Redis } from '@upstash/redis';
@@ -232,6 +234,7 @@ export async function createMatch(
   const model = provider ? process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite' : 'rules';
   const digest = hash([evidenceVersion, model, text].join('\0'));
   const cached = await store.cached(digest);
+  if (!regenerate) cacheSample(Boolean(cached), 'career-cache-lookup');
   if (cached && !regenerate) return { assessment: { ...cached, title }, cached: true };
   if (!(await store.allow('draft', 16, 86400)))
     throw new CareerError(
@@ -244,7 +247,7 @@ export async function createMatch(
   }
   const skills = requirementPlan(text);
   let selected: z.output<typeof providerSchema> | undefined;
-  if (provider && skills.length && (await store.allow('ai', 3, 86400))) {
+  if (provider && skills.length && (await store.allow('ai', careerAiDailyLimit, 86400))) {
     try {
       if (await allowProvider?.()) {
         const raw = await provider(

@@ -1,4 +1,5 @@
 import { Redis } from '@upstash/redis';
+import { careerEligibilitySuffix, careerRedisPrefix } from '../../shared/operations.ts';
 import type {
   Application,
   ApplicationSummary,
@@ -29,12 +30,14 @@ export type Transaction = {
   removeRemindersFor?: string;
   unlinkAssessment?: { id: string; now: number };
   uniqueReminder?: { id: string; signature: string };
+  settingsAt?: number;
 };
-export type TransactionResult = 'ok' | 'conflict' | 'capacity' | 'missing';
+export type TransactionResult = 'ok' | 'conflict' | 'capacity' | 'missing' | 'busy';
 export type CareerStore = {
   read<K extends Bucket>(bucket: K, id: string): Promise<Buckets[K] | null>;
   list<K extends Bucket>(bucket: K): Promise<Buckets[K][]>;
   counts(buckets: Bucket[]): Promise<number[]>;
+  initializeEligibility(): Promise<boolean>;
   dueReminders(now: number, interviews: boolean): Promise<Reminder[]>;
   commit(transaction: Transaction): Promise<TransactionResult>;
   allow(
@@ -55,7 +58,7 @@ const buckets = [
   'settings',
   'delivery',
 ] as const satisfies readonly Bucket[];
-const prefix = '{pi:career:v1}:';
+const prefix = careerRedisPrefix;
 const transactionScript = `
 local input = cjson.decode(ARGV[1])
 for _, check in ipairs(input.checks) do
@@ -64,6 +67,17 @@ for _, check in ipairs(input.checks) do
   if check.revision then
     local version = current and cjson.decode(current).revision or 0
     if version ~= check.revision then return 'conflict' end
+  end
+end
+if input.settingsAt then
+  local settings = cjson.decode(input.changes[1].value)
+  if not settings.enabled then
+    local saved = redis.call('HGET', KEYS[7], 'state')
+    if saved then
+      for _, item in ipairs(cjson.decode(saved).entries) do
+        if item.leaseAt and item.leaseAt + 120000 > input.settingsAt then return 'busy' end
+      end
+    end
   end
 end
 if input.cap then
@@ -122,6 +136,9 @@ end
 for _, change in ipairs(input.changes) do
   if change.value then
     redis.call('HSET', KEYS[change.key], change.id, change.value)
+    if input.settingsAt and change.key == 6 then
+      redis.call('SET', KEYS[8], cjson.decode(change.value).enabled and '1' or '0')
+    end
     if change.expires then redis.call('EXPIRE', KEYS[change.key], change.expires) end
   else
     redis.call('HDEL', KEYS[change.key], change.id)
@@ -151,6 +168,14 @@ for _, encoded in ipairs(rows) do
 end
 return due
 `;
+const initializeEligibility = `
+local flag = redis.call('GET', KEYS[2])
+if flag then return tonumber(flag) end
+local current = redis.call('HGET', KEYS[1], 'owner')
+local enabled = current and cjson.decode(current).enabled
+redis.call('SET', KEYS[2], enabled and '1' or '0')
+return enabled and 1 or 0
+`;
 const rateScript = `
 local value = redis.call('INCR', KEYS[1])
 if value == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end
@@ -174,6 +199,15 @@ export function redisCareerStore(redis: Redis, namespace = prefix): CareerStore 
         [timestamp(0), timestamp(-3 * 24 * 60), timestamp(-180), timestamp(60), interviews ? 1 : 0]
       );
     },
+    async initializeEligibility() {
+      return (
+        (await redis.eval<[], number>(
+          initializeEligibility,
+          [key('settings'), key(careerEligibilitySuffix)],
+          []
+        )) === 1
+      );
+    },
     async counts(selected) {
       const pipeline = redis.pipeline();
       for (const bucket of selected) pipeline.hlen(key(bucket));
@@ -190,7 +224,9 @@ export function redisCareerStore(redis: Redis, namespace = prefix): CareerStore 
           value: change.value && JSON.stringify(change.value),
         })),
       };
-      return redis.eval(transactionScript, buckets.map(key), [JSON.stringify(mapped)]);
+      return redis.eval(transactionScript, [...buckets, careerEligibilitySuffix].map(key), [
+        JSON.stringify(mapped),
+      ]);
     },
     async allow(category, limit, seconds) {
       return (

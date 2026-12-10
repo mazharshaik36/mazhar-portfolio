@@ -164,8 +164,11 @@ export async function operationSpan<T>(operation: Operation, fn: () => Promise<T
   }
 }
 
-export function cacheSample(hit: boolean) {
-  beginSpan('cache-lookup', 'redis')?.finish('none', hit ? 'hit' : 'miss');
+export function cacheSample(
+  hit: boolean,
+  operation: 'cache-lookup' | 'career-cache-lookup' = 'cache-lookup'
+) {
+  beginSpan(operation, 'redis')?.finish('none', hit ? 'hit' : 'miss');
 }
 
 export function observeRedis(redis: Redis) {
@@ -266,9 +269,7 @@ export function instrumentRequest(
         error,
         fallback: context.fallback,
         deployment: recorder.deployment(),
-        dependencies: context.spans.filter(
-          (span) => span.service && span.operation !== 'cache-lookup'
-        ).length,
+        dependencies: context.spans.filter((span) => span.service && !span.cache).length,
         spans: [...context.spans].sort((first, second) => Number(first.id) - Number(second.id)),
       };
       return recorder.write(trace, chooseTrace(outcome, duration, recorder.sample)).catch(() => {});

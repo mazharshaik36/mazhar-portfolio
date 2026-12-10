@@ -1,3 +1,5 @@
+import { monitorInterval } from '../../shared/operations.ts';
+import type { SchedulerProvider } from '../../shared/operations.ts';
 import type { AlertSettings, Deployment } from '../../shared/observability.ts';
 
 const number = (value: string | undefined, fallback: number, min: number, max: number) => {
@@ -9,7 +11,7 @@ const number = (value: string | undefined, fallback: number, min: number, max: n
 const integer = (value: string | undefined, fallback: number, min: number, max: number) =>
   Math.floor(number(value, fallback, min, max));
 export const hourMs = 3_600_000;
-export const checkInterval = 5 * 60_000;
+export const checkInterval = monitorInterval;
 export const maxSpans = 64;
 export const tracesPerDay = 80;
 
@@ -21,6 +23,9 @@ export function observabilityConfig(env: NodeJS.ProcessEnv = process.env) {
       env.VERCEL_ENV === 'production' &&
       env.OBSERVABILITY_ENABLED !== 'false' &&
       Boolean(env.UPSTASH_REDIS_REST_URL && env.UPSTASH_REDIS_REST_TOKEN),
+    scheduler: (env.OBSERVABILITY_SCHEDULER_PROVIDER === 'cloudflare'
+      ? 'cloudflare'
+      : 'github') as SchedulerProvider,
     checksSecret: (env.OBSERVABILITY_MONITOR_SECRET ?? '').match(/^[a-f\d]{64}$/i)?.[0],
     sample: number(env.OBSERVABILITY_TRACE_SAMPLE, 0.1, 0, 1),
     traceDays: integer(env.OBSERVABILITY_TRACE_DAYS, 7, 1, 14),

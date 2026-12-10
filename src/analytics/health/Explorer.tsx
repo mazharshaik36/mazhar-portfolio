@@ -709,6 +709,30 @@ export function Alerting({ query, props, version }: QueryProps) {
                 <dt>Last confirmed delivery</dt>
                 <dd>{stamp(data.lastDelivered)}</dd>
               </div>
+              {data.scheduler && (
+                <>
+                  <div>
+                    <dt>Recurring scheduler</dt>
+                    <dd>
+                      {data.scheduler.provider === 'github'
+                        ? 'GitHub Actions'
+                        : 'Cloudflare Workers'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Last unattended report</dt>
+                    <dd>
+                      {data.scheduler.scheduled
+                        ? stamp(data.scheduler.scheduled.evaluatedAt)
+                        : 'Unverified'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Career notifications</dt>
+                    <dd>{data.scheduler.career}</dd>
+                  </div>
+                </>
+              )}
             </dl>
             <p className="analytics-muted">
               Incident alerts cover availability, Redis failures, Gemini quota, elevated API

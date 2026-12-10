@@ -716,66 +716,169 @@ export function Deployments({ data }: { data: DeploymentReport }) {
 
 export function Resources({ data }: { data: UsageReport }) {
   return (
-    <div className="intelligence-two-columns">
-      <Panel
-        title="Application-observed usage"
-        subtitle="Recorded operations during the selected period."
-      >
-        <dl className="intelligence-details">
-          <div>
-            <dt>Vercel API requests</dt>
-            <dd>{number(data.requests)}</dd>
-          </div>
-          <div>
-            <dt>Redis commands and batches</dt>
-            <dd>{number(data.redis)}</dd>
-          </div>
-          <div>
-            <dt>Gemini calls</dt>
-            <dd>{number(data.gemini)}</dd>
-          </div>
-          <div>
-            <dt>Gemini input tokens</dt>
-            <dd>{data.tokensIn === null ? 'Unknown' : number(data.tokensIn)}</dd>
-          </div>
-          <div>
-            <dt>Gemini output tokens</dt>
-            <dd>{data.tokensOut === null ? 'Unknown' : number(data.tokensOut)}</dd>
-          </div>
-          <div>
-            <dt>External checks</dt>
-            <dd>{number(data.checks)}</dd>
-          </div>
-        </dl>
-      </Panel>
-      <Panel title="Storage and provider usage">
-        <dl className="intelligence-details">
-          <div>
-            <dt>Observability metric buckets</dt>
-            <dd>{number(data.metricsBuckets)}</dd>
-          </div>
-          <div>
-            <dt>Retained trace samples in range</dt>
-            <dd>{number(data.traceRecords)}</dd>
-          </div>
-          <div>
-            <dt>Trace retention</dt>
-            <dd>{data.traceDays} days, up to 80 each UTC day</dd>
-          </div>
-          <div>
-            <dt>Metric retention</dt>
-            <dd>{data.metricDays} days</dd>
-          </div>
-          <div>
-            <dt>Redis and visitor analytics storage bytes</dt>
-            <dd>Provider data unavailable</dd>
-          </div>
-          <div>
-            <dt>Account usage, quotas and costs</dt>
-            <dd>Provider data unavailable</dd>
-          </div>
-        </dl>
-      </Panel>
+    <div className="intelligence-stack">
+      <div className="intelligence-two-columns">
+        <Panel
+          title="Application-observed usage"
+          subtitle="Recorded operations during the selected period."
+        >
+          <dl className="intelligence-details">
+            <div>
+              <dt>Vercel API requests</dt>
+              <dd>{number(data.requests)}</dd>
+            </div>
+            <div>
+              <dt>Redis calls and batches</dt>
+              <dd>{number(data.redis)}</dd>
+            </div>
+            <div>
+              <dt>Gemini calls</dt>
+              <dd>{number(data.gemini)}</dd>
+            </div>
+            <div>
+              <dt>Gemini input tokens</dt>
+              <dd>{data.tokensIn === null ? 'Unknown' : number(data.tokensIn)}</dd>
+            </div>
+            <div>
+              <dt>Gemini output tokens</dt>
+              <dd>{data.tokensOut === null ? 'Unknown' : number(data.tokensOut)}</dd>
+            </div>
+            <div>
+              <dt>External checks</dt>
+              <dd>{number(data.checks)}</dd>
+            </div>
+          </dl>
+        </Panel>
+        <Panel title="Storage and provider usage">
+          <dl className="intelligence-details">
+            <div>
+              <dt>Observability metric buckets</dt>
+              <dd>{number(data.metricsBuckets)}</dd>
+            </div>
+            <div>
+              <dt>Retained trace samples in range</dt>
+              <dd>{number(data.traceRecords)}</dd>
+            </div>
+            <div>
+              <dt>Trace retention</dt>
+              <dd>{data.traceDays} days, up to 80 each UTC day</dd>
+            </div>
+            <div>
+              <dt>Metric retention</dt>
+              <dd>{data.metricDays} days</dd>
+            </div>
+            <div>
+              <dt>Redis and visitor analytics storage bytes</dt>
+              <dd>Provider data unavailable</dd>
+            </div>
+            <div>
+              <dt>Account usage, quotas and costs</dt>
+              <dd>Provider data unavailable</dd>
+            </div>
+          </dl>
+        </Panel>
+      </div>
+      {data.scheduler && (
+        <Panel title="Monitor coverage">
+          <dl className="intelligence-details">
+            <div>
+              <dt>Recurring scheduler</dt>
+              <dd>
+                {data.scheduler.provider === 'github' ? 'GitHub Actions' : 'Cloudflare Workers'} ·{' '}
+                {data.scheduler.configuration}
+              </dd>
+            </div>
+            <div>
+              <dt>Expected cadence</dt>
+              <dd>{data.scheduler.cadenceMinutes} minutes</dd>
+            </div>
+            <div>
+              <dt>Observation freshness</dt>
+              <dd>{data.scheduler.freshness}</dd>
+            </div>
+            <div>
+              <dt>Incomplete recent slots</dt>
+              <dd>
+                {data.scheduler.missingSlots} of {data.scheduler.expectedSlots}
+              </dd>
+            </div>
+            <div>
+              <dt>Last unattended report</dt>
+              <dd>
+                {data.scheduler.scheduled
+                  ? stamp(data.scheduler.scheduled.evaluatedAt) +
+                    (data.scheduler.scheduled.healthy ? ' · probes passed' : ' · probe failure')
+                  : 'Unverified'}
+              </dd>
+            </div>
+            <div>
+              <dt>Last successful manual report</dt>
+              <dd>
+                {data.scheduler.manual ? stamp(data.scheduler.manual.evaluatedAt) : 'Unknown'}
+              </dd>
+            </div>
+            <div>
+              <dt>Last successful observation</dt>
+              <dd>
+                {data.scheduler.lastSuccess === null
+                  ? 'Unknown'
+                  : stamp(data.scheduler.lastSuccess)}
+              </dd>
+            </div>
+            <div>
+              <dt>Last recorded incident evaluation</dt>
+              <dd>
+                {data.scheduler.evaluatedAt === null
+                  ? 'Unknown'
+                  : stamp(data.scheduler.evaluatedAt)}
+              </dd>
+            </div>
+            <div>
+              <dt>Last Career notification processing</dt>
+              <dd>{stamp(data.careerProcessingAt)}</dd>
+            </div>
+          </dl>
+          {data.scheduler.scheduled?.id && (
+            <p className="analytics-muted">Runner execution {data.scheduler.scheduled.id}</p>
+          )}
+        </Panel>
+      )}
+      {data.budget && (
+        <Panel
+          title="Resource Budget"
+          subtitle={'Application snapshot · ' + stamp(data.updatedAt)}
+          className="intelligence-table-panel"
+        >
+          <table className="intelligence-table intelligence-responsive-table health-table">
+            <thead>
+              <tr>
+                <th scope="col">Resource</th>
+                <th scope="col">Measurement</th>
+                <th scope="col">Usage</th>
+                <th scope="col">Allowance</th>
+                <th scope="col">Budget status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.budget.map((row) => (
+                <tr key={row.resource}>
+                  <th scope="row">
+                    {row.resource}
+                    <small>{row.note}</small>
+                  </th>
+                  <td data-label="Measurement">{row.type}</td>
+                  <td data-label="Usage">{row.usage}</td>
+                  <td data-label="Allowance">{row.allowance}</td>
+                  <td data-label="Budget status">
+                    {row.status ?? 'Unknown'}
+                    {row.remaining !== undefined && <small>{row.remaining} remaining</small>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Panel>
+      )}
     </div>
   );
 }
