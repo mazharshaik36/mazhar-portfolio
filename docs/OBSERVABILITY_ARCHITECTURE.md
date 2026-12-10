@@ -146,3 +146,100 @@ Run `npm run lint`, `npm run typecheck`, `npm run format:check`, `npm run build`
 | No deployment comparison yet | Wait for instrumented requests to record the deployment, then for complete hours with samples on both sides.                                                                  |
 
 To roll back quickly, pause the external runner and promote the desired previous production deployment through Vercel. For a lasting code rollback, use a reviewed follow-up Git commit. The dedicated operational keys follow their existing retention and caps. Analytics, campaign and AI records use their existing namespaces. Review public liveness and protected-route access after promotion, and resume the runner only on a release that supports its authenticated reporting endpoint.
+
+## Portfolio Intelligence 4.1 — Operational Acceptance
+
+Acceptance date: 2026-12-10 (IST).
+
+This section supersedes earlier standby and pending-cutover status
+descriptions. Existing architecture and rollback procedures remain valid.
+
+### Scheduler migration
+
+- Active recurring provider: Cloudflare Workers.
+- Worker: portfolio-uptime-monitor.
+- Schedule: `2-57/5 * * * *`.
+- GitHub recurring schedule removed; manual dispatch retained.
+- Public Worker and preview URLs remain disabled.
+- Production monitoring credentials rotated and synchronized.
+- Fetch redirect compatibility enabled without weakening redirect checks.
+- Active Worker version: b91ab5a6-f782-42ac-9c41-04ac5f4b803e.
+- Compatibility fix commit: 427d00e.
+
+### Hosted execution acceptance
+
+| Execution (IST) | Observations | Healthy | Revision | Duplicate | Evaluation latency |
+| --------------- | -----------: | ------- | -------: | --------- | -----------------: |
+| 19:17:37        |            2 | Yes     |       11 | No        |             657 ms |
+| 19:22:37        |            2 | Yes     |       12 | No        |             401 ms |
+| 19:27:37        |            2 | Yes     |       13 | No        |             454 ms |
+
+Three consecutive unattended executions succeeded, recording six
+observations and advancing incident evaluation without duplicate reports.
+
+Mean observation-to-evaluation elapsed time: 504 ms.
+This is not Worker CPU consumption.
+
+### Hosted resource measurements
+
+Cloudflare dashboard evidence supplied by the owner:
+
+- Workers Free plan confirmed: USD 0 monthly subscription.
+- Daily request allowance displayed: 100,000.
+- CPU allowance displayed: 10 ms.
+- Active deployment median CPU: 1.52 ms.
+- Active deployment recorded error rate: 0%.
+- All-version CPU P50: 1.21 ms.
+- All-version CPU P90/P99/P99.9: 2.85 ms.
+- Reported memory percentiles: 1.57 MB.
+- Wall time P50: 720 ms; P99: 916 ms.
+- Recorded CPU and memory limit violations: zero.
+- Two historical uncaught exceptions belong to the previous version.
+- No errors recorded for the corrected active version in the snapshot.
+
+The dashboard snapshot may lag recent execution logs.
+Percentile measurements cover a small initial sample.
+
+### Projected monitoring consumption
+
+- Scheduled executions: 288 per day; 8,928 per 31-day month.
+- Normal outbound requests: three per execution.
+- Outbound requests: 864 per day; 26,784 per 31-day month.
+- Projected daily invocations represent 0.288% of the displayed
+  100,000-request daily allowance.
+- No paid infrastructure or subscription upgrade introduced.
+
+These are workload projections, not account-wide usage measurements.
+
+### Contact and resume release
+
+- Production release commit: 75a5d4b.
+- Updated resume and contact details deployed successfully.
+- 48 Node.js tests passed; one Redis integration test skipped.
+- 87 Playwright browser tests passed.
+- Zero failed tests and zero npm audit vulnerabilities.
+- Tracked and staged repository secret scans passed.
+- Local ignored environment files contain credential findings.
+- All 32 checked production assets matched the validated local build.
+- Public routes and private analytics authentication checks passed.
+
+### Acceptance limitations
+
+- Long-term scheduler reliability remains to be observed.
+- Provider-wide resource consumption remains unverified.
+- Authenticated production dashboard testing remains unverified.
+- Live Career Gemini and Career Telegram delivery remain unverified.
+- The latest contact release skipped one Redis integration test because
+  the local Redis executable was unavailable.
+- No synthetic production incidents or career records were created.
+
+### Final status
+
+Portfolio Intelligence 4.1 operational acceptance passed for the
+observed scheduler, resource measurements and confirmed Free plan.
+
+Retain the existing five-minute schedule, authentication controls,
+resource safeguards and documented rollback procedure.
+
+No additional scheduler, application or infrastructure changes are
+required based on the acceptance evidence.
